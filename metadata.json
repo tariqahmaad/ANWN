@@ -1,0 +1,6 @@
+{
+  "name": "Afghanistan National Women's Network (ANWN)",
+  "description": "Official portal for the Afghanistan National Women's Network (ANWN) — championing civic advocacy, constitutional rights, grassroots education, and sovereign leadership across all 34 provinces.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
