@@ -1,7 +1,9 @@
 'use client';
 
 import React, { useState } from 'react';
-import { PROGRAMS_DATA, Program } from '@/lib/data';
+import { motion, AnimatePresence } from 'motion/react';
+import { PROGRAMS_DATA, LIVELIHOOD_MODELS, Program, LivelihoodModel } from '@/lib/data';
+import { useToast } from '@/components/Toast';
 
 interface ProgramsViewProps {
   onNavigate: (path: string) => void;
@@ -9,339 +11,662 @@ interface ProgramsViewProps {
   onOpenJoin: () => void;
 }
 
+const LITERACY_LEVELS = [
+  {
+    level: 1,
+    title: 'Digital Hygiene, Hardware Safety & Offline Tools',
+    titleDari: 'بهداشت دیجیتال، امنیت دستگاه و ابزارهای آفلاین',
+    duration: '4 Weeks',
+    badge: 'Foundation Safety',
+    description:
+      'Teaches protective device encryption, private browsing, offline Wikipedia/Kiwix libraries, and physical device wiping in checkpoint zones.',
+    tools: ['Tails OS', 'Encrypted USB Drives', 'Kiwix Offline', 'Solar Power Banks'],
+    safetyScore: 'Safest • 100% Offline Compatible',
+  },
+  {
+    level: 2,
+    title: 'Encrypted Comms, Cloud Security & Discrete Research',
+    titleDari: 'ارتباطات رمزگذاری شده، امنیت ابری و پژوهش امن',
+    duration: '6 Weeks',
+    badge: 'Private Collaboration',
+    description:
+      'Covers disappearing Signal messaging, ProtonMail aliases, onion-routed VPNs, and secure document sharing without cloud telemetry.',
+    tools: ['Signal Messenger', 'Proton Suite', 'Tor Browser / Orbot', 'Cryptomator'],
+    safetyScore: 'High Protection • E2E Encrypted',
+  },
+  {
+    level: 3,
+    title: 'Productivity, Remote Scribing & Virtual Administration',
+    titleDari: 'مهارت‌های اداری، نویسندگی آنلاین و پردازش متن',
+    duration: '8 Weeks',
+    badge: 'Income Readiness',
+    description:
+      'Prepares students for remote employment: markdown scribing, audio transcription, financial spreadsheets, and asynchronous project coordination.',
+    tools: ['LibreOffice Suite', 'Markdown / Obsidian', 'Jitsi Meet (Discrete)', 'Google Sheets via Proxy'],
+    safetyScore: 'Medium Risk • Controlled Virtual Rooms',
+  },
+  {
+    level: 4,
+    title: 'Diaspora Micro-BPO, Web Operations & Archival Science',
+    titleDari: 'خدمات برون‌سپاری دیاسپورا، مدیریت وب و آرشیوسازی',
+    duration: '10 Weeks',
+    badge: 'Sovereign Earning',
+    description:
+      'Advanced professional track linking graduates to verified commercial contracts with Afghan diaspora businesses in Europe, UAE, and North America.',
+    tools: ['CRM Portals', 'Git & Markdown Archiving', 'Customer Support Ticketing', 'Bilingual Translation Engines'],
+    safetyScore: 'Commercial Grade • Escrow Paid',
+  },
+];
+
 export default function ProgramsView({
   onNavigate,
   onSelectProgram,
   onOpenJoin,
 }: ProgramsViewProps) {
+  const { showToast } = useToast();
   const [filter, setFilter] = useState<string>('all');
+  const [activeTab, setActiveTab] = useState<'core' | 'livelihoods' | 'calculator' | 'ladder'>('core');
+  const [selectedModel, setSelectedModel] = useState<LivelihoodModel | null>(null);
+
+  // Calculator State
+  const [cohortSize, setCohortSize] = useState<number>(25);
+  const [selectedCalcModelCode, setSelectedCalcModelCode] = useState<string>('M1');
+  const [activeLadderLevel, setActiveLadderLevel] = useState<number>(1);
+
+  const selectedCalcModel =
+    LIVELIHOOD_MODELS.find((m) => m.code === selectedCalcModelCode) || LIVELIHOOD_MODELS[0];
+
+  // Calculated values
+  const costPerWoman = 180; // $180 per woman for full 3-month cycle
+  const totalBudget = cohortSize * costPerWoman;
+  const solarKitsCount = Math.ceil(cohortSize / 2);
+  const monthlyHouseholdRevenue = cohortSize * 95; // Avg $95/month generated per woman
 
   const filteredPrograms = PROGRAMS_DATA.filter((p) => {
     if (filter === 'all') return true;
     return p.category === filter;
   });
 
+  const handlePledgeCohortFromCalc = () => {
+    showToast(
+      `Pledge intent initialized for ${cohortSize} women in ${selectedCalcModel.code}!`,
+      'success',
+      'favorite'
+    );
+    onNavigate('donate');
+  };
+
   return (
-    <div className="flex flex-col w-full">
+    <div className="flex flex-col w-full pb-20">
       {/* Introductory & Breadcrumb Context */}
-      <section className="w-full bg-canvas-tinted py-10 lg:py-14 border-b border-muted-border">
-        <div className="max-w-7xl mx-auto px-6 lg:px-12 flex flex-col gap-6">
+      <section className="w-full bg-primary text-surface py-12 md:py-16 border-b border-primary-container">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-12 flex flex-col gap-6">
+          {/* Breadcrumbs */}
+          <div className="flex items-center gap-2 text-primary-fixed-dim font-label-sm text-xs">
+            <button
+              onClick={() => onNavigate('home')}
+              className="hover:text-surface transition-colors cursor-pointer"
+            >
+              Home
+            </button>
+            <span>/</span>
+            <span className="text-surface font-semibold">Programs & Livelihoods</span>
+          </div>
+
           {/* Meta Tagline & Bilingual Badge */}
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary font-label-sm text-label-sm border border-secondary-fixed">
-                <span className="material-symbols-outlined text-[15px] text-teal-accent">verified</span>
-                <span>Civic Programs Directory 2024–2025</span>
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary-fixed/20 border border-secondary-fixed/40 text-mint-soft font-label-sm text-xs font-semibold uppercase tracking-wider">
+                <span className="material-symbols-outlined text-[15px]">verified</span>
+                <span>Civic Programs & Livelihood Directory (FR-25–29, Track 2)</span>
               </span>
-              <span className="text-outline/40">•</span>
-              <span className="font-label-sm text-label-sm text-outline tracking-wider uppercase font-semibold">
+              <span className="text-primary-fixed-dim/40">•</span>
+              <span className="font-label-sm text-xs text-primary-fixed-dim tracking-wider uppercase font-semibold">
                 National Implementation Network
               </span>
             </div>
 
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-surface-crisp shadow-sm text-on-surface-variant font-label-sm text-label-sm border border-muted-border">
-              <span className="material-symbols-outlined text-secondary text-[16px]">public</span>
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-primary-container text-surface-variant font-label-sm text-xs border border-secondary/30">
+              <span className="material-symbols-outlined text-mint-soft text-[16px]">public</span>
               <span dir="rtl" className="font-semibold">افغانستان اومن نیشنل نیتورک</span>
             </div>
           </div>
 
           {/* Main Headline Block */}
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-8 pb-4">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-8 pb-2">
             <div className="max-w-3xl flex flex-col gap-3">
-              <h1 className="font-headline-lg text-headline-lg text-primary tracking-tight font-bold">
-                Our Programs
+              <h1 className="font-headline-lg text-3xl md:text-5xl font-bold tracking-tight text-surface">
+                Autonomous Programs & Livelihoods
               </h1>
-              <p className="font-body-lg text-body-lg text-on-surface-variant leading-relaxed">
-                We implement community-driven programs that empower women, strengthen voices, and build
-                sustainable futures across Afghanistan.
+              <p className="font-body-md text-surface-variant text-base md:text-lg leading-relaxed">
+                Implementing community-anchored education, executive leadership fellowships, and Track 2 home-based
+                job creation models (M1–M8) designed to thrive under mobility restrictions.
               </p>
             </div>
 
             {/* Quick Summary Stats Metric Chip */}
-            <div className="flex items-center gap-6 p-4 rounded-xl bg-surface-crisp shadow-sm border border-muted-border">
+            <div className="flex items-center gap-6 p-4 rounded-xl bg-primary-container/90 border border-secondary/30 shadow-sm">
               <div className="flex flex-col">
-                <span className="font-stat-counter text-stat-counter text-primary leading-none font-bold">
+                <span className="font-stat-counter text-2xl md:text-3xl text-mint-soft font-bold">
                   34
                 </span>
-                <span className="font-label-sm text-[11px] text-outline uppercase tracking-wider mt-1 font-semibold">
-                  Provinces Reached
+                <span className="font-label-sm text-[11px] text-surface-variant uppercase tracking-wider font-semibold">
+                  Provinces
                 </span>
               </div>
-              <div className="w-px h-10 bg-muted-border" />
+              <div className="w-px h-10 bg-secondary/30" />
               <div className="flex flex-col">
-                <span className="font-stat-counter text-stat-counter text-secondary leading-none font-bold">
-                  12.5k+
+                <span className="font-stat-counter text-2xl md:text-3xl text-surface font-bold">
+                  15,000+
                 </span>
-                <span className="font-label-sm text-[11px] text-outline uppercase tracking-wider mt-1 font-semibold">
-                  Women Supported
+                <span className="font-label-sm text-[11px] text-surface-variant uppercase tracking-wider font-semibold">
+                  Women Reached
                 </span>
               </div>
             </div>
           </div>
-
-          {/* Filter Tabs Navigation */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none pt-2">
-            <button
-              onClick={() => setFilter('all')}
-              className={`px-4 py-2 rounded-full font-label-md text-label-md transition-all whitespace-nowrap cursor-pointer ${
-                filter === 'all'
-                  ? 'bg-primary text-on-primary shadow-sm font-bold'
-                  : 'bg-surface-crisp text-on-surface-variant hover:text-primary hover:bg-surface-container border border-muted-border'
-              }`}
-              type="button"
-            >
-              All Initiatives
-            </button>
-            <button
-              onClick={() => setFilter('leadership')}
-              className={`px-4 py-2 rounded-full font-label-md text-label-md transition-all whitespace-nowrap cursor-pointer ${
-                filter === 'leadership'
-                  ? 'bg-primary text-on-primary shadow-sm font-bold'
-                  : 'bg-surface-crisp text-on-surface-variant hover:text-primary hover:bg-surface-container border border-muted-border'
-              }`}
-              type="button"
-            >
-              Civic & Leadership
-            </button>
-            <button
-              onClick={() => setFilter('economic')}
-              className={`px-4 py-2 rounded-full font-label-md text-label-md transition-all whitespace-nowrap cursor-pointer ${
-                filter === 'economic'
-                  ? 'bg-primary text-on-primary shadow-sm font-bold'
-                  : 'bg-surface-crisp text-on-surface-variant hover:text-primary hover:bg-surface-container border border-muted-border'
-              }`}
-              type="button"
-            >
-              Economic Empowerment
-            </button>
-            <button
-              onClick={() => setFilter('education')}
-              className={`px-4 py-2 rounded-full font-label-md text-label-md transition-all whitespace-nowrap cursor-pointer ${
-                filter === 'education'
-                  ? 'bg-primary text-on-primary shadow-sm font-bold'
-                  : 'bg-surface-crisp text-on-surface-variant hover:text-primary hover:bg-surface-container border border-muted-border'
-              }`}
-              type="button"
-            >
-              Education & Tech
-            </button>
-            <button
-              onClick={() => setFilter('policy')}
-              className={`px-4 py-2 rounded-full font-label-md text-label-md transition-all whitespace-nowrap cursor-pointer ${
-                filter === 'policy'
-                  ? 'bg-primary text-on-primary shadow-sm font-bold'
-                  : 'bg-surface-crisp text-on-surface-variant hover:text-primary hover:bg-surface-container border border-muted-border'
-              }`}
-              type="button"
-            >
-              Legal & Policy
-            </button>
-            <button
-              onClick={() => setFilter('marketing')}
-              className={`px-4 py-2 rounded-full font-label-md text-label-md transition-all whitespace-nowrap cursor-pointer ${
-                filter === 'marketing'
-                  ? 'bg-primary text-on-primary shadow-sm font-bold'
-                  : 'bg-surface-crisp text-on-surface-variant hover:text-primary hover:bg-surface-container border border-muted-border'
-              }`}
-              type="button"
-            >
-              Business Marketing (بازاریابي د سوداګرۍ لپاره)
-            </button>
-          </div>
         </div>
       </section>
 
-      {/* 6-Card Program Grid Section */}
-      <section className="w-full bg-background py-14 lg:py-18">
-        <div className="max-w-7xl mx-auto px-6 lg:px-12 flex flex-col gap-10">
+      {/* Program Mode Toggle Bar */}
+      <section className="bg-surface-crisp border-b border-muted-border py-3 sticky top-[120px] z-30 shadow-sm">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-12 flex flex-wrap items-center justify-between gap-4">
+          <div className="inline-flex p-1 bg-surface-container rounded-2xl border border-muted-border flex-wrap gap-1">
+            <button
+              type="button"
+              onClick={() => setActiveTab('core')}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                activeTab === 'core'
+                  ? 'bg-primary text-white shadow-sm'
+                  : 'text-outline hover:text-primary'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[16px]">domain</span>
+              <span>Civic Programs</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('livelihoods')}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                activeTab === 'livelihoods'
+                  ? 'bg-primary text-white shadow-sm'
+                  : 'text-outline hover:text-primary'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[16px]">work</span>
+              <span>Track 2 Models (M1–M8)</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('ladder')}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                activeTab === 'ladder'
+                  ? 'bg-primary text-white shadow-sm'
+                  : 'text-outline hover:text-primary'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[16px]">trending_up</span>
+              <span>Digital Literacy Ladder</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('calculator')}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                activeTab === 'calculator'
+                  ? 'bg-teal-accent text-white shadow-sm'
+                  : 'text-outline hover:text-primary'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[16px]">calculate</span>
+              <span>Cohort Calculator</span>
+            </button>
+          </div>
+
+          {activeTab === 'core' && (
+            <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
+              {['all', 'leadership', 'education', 'economic', 'policy', 'livelihood'].map((cat) => (
+                <button
+                  key={cat}
+                  onClick={() => setFilter(cat)}
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                    filter === cat
+                      ? 'bg-primary text-white shadow-sm'
+                      : 'bg-surface-container text-outline hover:text-primary'
+                  }`}
+                  type="button"
+                >
+                  {cat.charAt(0).toUpperCase() + cat.slice(1)}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Main Content Area based on Active Tab */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-12 pt-10 w-full">
+        {/* TAB 1: CORE PROGRAMS */}
+        {activeTab === 'core' && (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
             {filteredPrograms.map((prog) => (
-              <article
+              <motion.article
+                whileHover={{ y: -6 }}
                 key={prog.id}
-                className="group flex flex-col bg-surface-crisp rounded-xl overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 hover:-translate-y-1 border border-muted-border"
+                className="bg-surface-crisp rounded-3xl border border-muted-border overflow-hidden shadow-sm hover:shadow-xl transition-all flex flex-col justify-between"
               >
-                <div className="relative w-full h-56 overflow-hidden bg-surface-container">
-                  <img
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    alt={prog.title}
-                    src={prog.image}
-                    referrerPolicy="no-referrer"
-                  />
-                  <div className="absolute bottom-3 left-3 flex items-center gap-2">
-                    <span className="w-9 h-9 rounded-full bg-surface-crisp/95 backdrop-blur-md flex items-center justify-center text-primary shadow-md">
-                      <span className="material-symbols-outlined text-[20px]">
-                        {prog.category === 'education'
-                          ? 'laptop_mac'
-                          : prog.category === 'policy'
-                          ? 'gavel'
-                          : prog.category === 'economic'
-                          ? 'storefront'
-                          : prog.category === 'marketing'
-                          ? 'hub'
-                          : 'groups'}
-                      </span>
-                    </span>
-                    <span className="px-2.5 py-1 rounded-full bg-primary/90 backdrop-blur-md text-on-primary font-label-sm text-[11px] tracking-wide font-semibold">
+                <div>
+                  <div className="relative h-52 bg-surface-container overflow-hidden">
+                    <img
+                      src={prog.image}
+                      alt={prog.title}
+                      className="w-full h-full object-cover hover:scale-105 transition-transform duration-500"
+                      referrerPolicy="no-referrer"
+                    />
+                    <div className="absolute top-3 left-3 bg-surface-crisp/95 px-3 py-1 rounded-full text-[11px] font-bold text-primary shadow-sm">
                       {prog.categoryLabel}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="p-6 flex flex-col flex-1 justify-between gap-6">
-                  <div className="flex flex-col gap-3">
-                    <div className="flex items-center justify-between">
-                      <span className="font-label-sm text-label-sm text-secondary font-semibold uppercase tracking-wider">
-                        {prog.badge}
-                      </span>
-                      <span className="inline-flex items-center gap-1 font-label-sm text-[12px] text-outline font-semibold">
-                        <span className="material-symbols-outlined text-[15px] text-teal-accent">
-                          {prog.statsIcon}
-                        </span>
-                        {prog.stats}
-                      </span>
                     </div>
-
-                    <h2
-                      onClick={() => onSelectProgram(prog.id)}
-                      className="font-headline-md text-headline-md text-primary group-hover:text-secondary transition-colors cursor-pointer font-bold leading-snug"
-                    >
+                  </div>
+                  <div className="p-6 space-y-3">
+                    <div className="flex items-center justify-between text-xs text-outline font-semibold">
+                      <span className="flex items-center gap-1 text-teal-accent">
+                        <span className="material-symbols-outlined text-sm">{prog.statsIcon}</span>
+                        <span>{prog.stats}</span>
+                      </span>
+                      <span>{prog.badge}</span>
+                    </div>
+                    <h3 className="font-headline-sm text-lg font-bold text-primary leading-snug">
                       {prog.title}
-                    </h2>
-
-                    <p className="font-body-sm text-[12px] text-secondary font-semibold" dir="rtl">
+                    </h3>
+                    <p className="text-xs text-secondary font-semibold" dir="rtl">
                       {prog.titleDari}
                     </p>
-
-                    <p className="font-body-md text-body-md text-on-surface-variant leading-relaxed text-[14px]">
+                    <p className="text-xs text-on-surface-variant leading-relaxed line-clamp-3">
                       {prog.description}
                     </p>
                   </div>
-
-                  <div className="flex items-center justify-between pt-4 bg-surface-container-low -mx-6 -mb-6 px-6 py-4 border-t border-muted-border/60">
-                    <button
-                      onClick={() => onSelectProgram(prog.id)}
-                      className="inline-flex items-center gap-1.5 font-label-md text-label-md text-primary font-semibold hover:text-secondary transition-colors cursor-pointer"
-                      type="button"
-                    >
-                      <span>Learn More</span>
-                      <span className="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform">
-                        arrow_forward
-                      </span>
-                    </button>
-                    <span className="font-label-sm text-[11px] text-outline font-medium">
-                      {prog.location}
-                    </span>
-                  </div>
                 </div>
-              </article>
+
+                <div className="p-6 pt-0 flex items-center justify-between border-t border-muted-border/60 mt-4">
+                  <span className="text-xs text-outline">{prog.location}</span>
+                  <button
+                    type="button"
+                    onClick={() => onSelectProgram(prog.id)}
+                    className="px-4 py-2 rounded-full bg-primary text-white text-xs font-bold hover:bg-secondary transition-colors inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <span>View Curriculum</span>
+                    <span className="material-symbols-outlined text-sm">arrow_forward</span>
+                  </button>
+                </div>
+              </motion.article>
             ))}
           </div>
-        </div>
-      </section>
+        )}
 
-      {/* Impact Callout Banner matching mockup */}
-      <section className="w-full bg-primary-container text-on-primary py-12 lg:py-16">
-        <div className="max-w-7xl mx-auto px-6 lg:px-12 flex flex-col md:flex-row items-center justify-between gap-8">
-          <div className="flex flex-col gap-2 max-w-2xl text-center md:text-left">
-            <h2 className="font-headline-lg text-headline-lg text-surface tracking-tight font-bold">
-              Be a Leader. Inspire Change.
-            </h2>
-            <p className="font-body-md text-body-md text-surface-container-high/90">
-              Join our active programs and make a tangible difference across communities in
-              Afghanistan.
-            </p>
-          </div>
-          <div className="flex items-center gap-4 flex-shrink-0">
-            <button
-              onClick={() => onOpenJoin()}
-              className="inline-flex items-center justify-center px-8 py-3.5 rounded-lg bg-surface-crisp text-primary font-label-md text-label-md font-bold hover:bg-surface hover:text-secondary shadow-lg hover:shadow-xl transition-all cursor-pointer hover:scale-105 active:scale-95"
-              type="button"
-            >
-              Join Us Today
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {/* Strategic Focus Pillars Ribbon (from mockup footer block) */}
-      <section className="w-full bg-canvas-tinted py-14 lg:py-16 border-t border-muted-border">
-        <div className="max-w-7xl mx-auto px-6 lg:px-12 flex flex-col gap-10">
-          <div className="text-center max-w-2xl mx-auto flex flex-col gap-2">
-            <span className="font-label-sm text-label-sm text-secondary uppercase tracking-widest font-semibold">
-              Institutional Alignment
-            </span>
-            <h3 className="font-headline-md text-headline-md text-primary font-bold">
-              Strategic Focus Pillars
-            </h3>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {/* Pillar 1 */}
-            <div className="flex flex-col items-center text-center p-8 rounded-xl bg-surface-crisp shadow-sm hover:shadow-md transition-shadow gap-4 border border-muted-border">
-              <div className="w-14 h-14 rounded-full bg-surface-container-high flex items-center justify-center text-primary">
-                <span className="material-symbols-outlined text-[28px]">trending_up</span>
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <h4 className="font-headline-sm text-headline-sm text-primary font-bold">
-                  Economic Empowerment
-                </h4>
-                <p className="font-body-sm text-body-sm text-on-surface-variant">
-                  Supporting sustainable financial independence through cooperatives and direct
-                  commerce.
+        {/* TAB 2: TRACK 2 LIVELIHOOD MODELS (M1–M8) */}
+        {activeTab === 'livelihoods' && (
+          <div className="space-y-8">
+            <div className="p-6 rounded-3xl bg-secondary-fixed/20 border border-secondary-fixed/40 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+              <div>
+                <span className="text-xs uppercase tracking-widest text-secondary font-bold">
+                  Track 2 Implementation Blueprint (Doc 10)
+                </span>
+                <h2 className="font-headline-sm text-xl sm:text-2xl font-bold text-primary mt-1">
+                  8 Decentralized Income & Livelihood Pathways
+                </h2>
+                <p className="text-xs sm:text-sm text-on-surface-variant mt-1 max-w-2xl">
+                  Each model is vetted for safety under mobility bans, requiring zero public visibility, utilizing offline mesh coordination, and paid via verified fiscal escrow channels.
                 </p>
               </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('calculator')}
+                className="px-5 py-2.5 rounded-full bg-teal-accent hover:bg-mint-soft text-white font-bold text-xs shadow-md transition-colors whitespace-nowrap cursor-pointer flex items-center gap-1.5"
+              >
+                <span className="material-symbols-outlined text-sm">calculate</span>
+                <span>Open Cohort Calculator</span>
+              </button>
             </div>
 
-            {/* Pillar 2 */}
-            <div className="flex flex-col items-center text-center p-8 rounded-xl bg-surface-crisp shadow-sm hover:shadow-md transition-shadow gap-4 border border-muted-border">
-              <div className="w-14 h-14 rounded-full bg-surface-container-high flex items-center justify-center text-secondary">
-                <span className="material-symbols-outlined text-[28px]">health_and_safety</span>
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <h4 className="font-headline-sm text-headline-sm text-primary font-bold">
-                  Health & Wellbeing
-                </h4>
-                <p className="font-body-sm text-body-sm text-on-surface-variant">
-                  Providing psychosocial support, community wellness education, and emergency
-                  healthcare relief.
-                </p>
-              </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {LIVELIHOOD_MODELS.map((model) => (
+                <motion.div
+                  whileHover={{ y: -4 }}
+                  key={model.code}
+                  className="bg-surface-crisp rounded-3xl p-6 sm:p-7 border border-muted-border shadow-sm hover:shadow-md transition-all flex flex-col justify-between"
+                >
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <span className="px-3 py-1 rounded-xl bg-primary text-white font-mono text-xs font-bold">
+                        {model.code}
+                      </span>
+                      <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-surface-container text-outline">
+                        {model.sector}
+                      </span>
+                    </div>
+
+                    <div>
+                      <h3 className="font-headline-sm text-lg font-bold text-primary">
+                        {model.title}
+                      </h3>
+                      <p className="text-xs text-secondary font-semibold mt-0.5" dir="rtl">
+                        {model.titleDari}
+                      </p>
+                    </div>
+
+                    <p className="text-xs sm:text-sm text-on-surface-variant leading-relaxed">
+                      {model.description}
+                    </p>
+
+                    <div className="grid grid-cols-2 gap-3 p-3.5 rounded-2xl bg-surface-container text-xs">
+                      <div>
+                        <span className="text-outline block text-[11px]">Earning Timeline:</span>
+                        <span className="font-bold text-primary">{model.incomeTimeline}</span>
+                      </div>
+                      <div>
+                        <span className="text-outline block text-[11px]">Capital per Cohort:</span>
+                        <span className="font-bold text-teal-accent">{model.capitalCohort}</span>
+                      </div>
+                      <div>
+                        <span className="text-outline block text-[11px]">Connectivity Need:</span>
+                        <span className="font-bold text-primary">{model.connectivity}</span>
+                      </div>
+                      <div>
+                        <span className="text-outline block text-[11px]">Safety Profile:</span>
+                        <span className="font-bold text-secondary">{model.safetyProfile}</span>
+                      </div>
+                    </div>
+
+                    <div className="pt-1">
+                      <span className="text-[11px] text-outline font-semibold uppercase block mb-1.5">
+                        Core Competencies Taught:
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {model.skills.map((skill, sIdx) => (
+                          <span
+                            key={sIdx}
+                            className="px-2 py-0.5 rounded-lg bg-surface-container text-primary text-[11px] font-medium border border-muted-border"
+                          >
+                            {skill}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="pt-5 border-t border-muted-border mt-5 flex items-center justify-between">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedCalcModelCode(model.code);
+                        setActiveTab('calculator');
+                      }}
+                      className="text-xs font-bold text-teal-accent hover:underline cursor-pointer inline-flex items-center gap-1"
+                    >
+                      <span className="material-symbols-outlined text-sm">calculate</span>
+                      <span>Simulate Cohort</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('donate')}
+                      className="px-4 py-2 rounded-full bg-primary hover:bg-secondary text-white text-xs font-bold shadow-sm transition-colors cursor-pointer"
+                    >
+                      Sponsor Model
+                    </button>
+                  </div>
+                </motion.div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 3: 4-LEVEL DIGITAL LITERACY LADDER */}
+        {activeTab === 'ladder' && (
+          <div className="space-y-8">
+            <div className="text-center max-w-2xl mx-auto space-y-3">
+              <span className="text-xs uppercase tracking-widest text-secondary font-bold">
+                Progressive Competency Architecture
+              </span>
+              <h2 className="font-headline-lg text-2xl sm:text-3xl font-bold text-primary">
+                4-Level Digital Literacy Ladder
+              </h2>
+              <p className="text-xs sm:text-sm text-on-surface-variant">
+                Designed to guide learners safely from zero computer knowledge to accredited international remote freelance and micro-BPO customer support operations.
+              </p>
             </div>
 
-            {/* Pillar 3 */}
-            <div className="flex flex-col items-center text-center p-8 rounded-xl bg-surface-crisp shadow-sm hover:shadow-md transition-shadow gap-4 border border-muted-border">
-              <div className="w-14 h-14 rounded-full bg-surface-container-high flex items-center justify-center text-primary">
-                <span className="material-symbols-outlined text-[28px]">balance</span>
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <h4 className="font-headline-sm text-headline-sm text-primary font-bold">
-                  Human Rights Advocacy
-                </h4>
-                <p className="font-body-sm text-body-sm text-on-surface-variant">
-                  Vocal civic defense and international treaty monitoring to preserve fundamental
-                  constitutional equity.
-                </p>
-              </div>
+            {/* Level Selector Tabs */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {LITERACY_LEVELS.map((lvl) => (
+                <button
+                  key={lvl.level}
+                  type="button"
+                  onClick={() => setActiveLadderLevel(lvl.level)}
+                  className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
+                    activeLadderLevel === lvl.level
+                      ? 'bg-primary text-white border-primary shadow-md'
+                      : 'bg-surface-crisp border-muted-border text-primary hover:bg-surface-container'
+                  }`}
+                >
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-xs font-mono font-bold">Level {lvl.level}</span>
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-surface-container/60 text-secondary font-bold">
+                      {lvl.duration}
+                    </span>
+                  </div>
+                  <h4 className="text-xs font-bold leading-snug line-clamp-2">
+                    {lvl.title.split('&')[0]}
+                  </h4>
+                </button>
+              ))}
             </div>
 
-            {/* Pillar 4 */}
-            <div className="flex flex-col items-center text-center p-8 rounded-xl bg-surface-crisp shadow-sm hover:shadow-md transition-shadow gap-4 border border-muted-border">
-              <div className="w-14 h-14 rounded-full bg-surface-container-high flex items-center justify-center text-secondary">
-                <span className="material-symbols-outlined text-[28px]">volunteer_activism</span>
+            {/* Selected Level Deep Dive */}
+            {(() => {
+              const currentLvl =
+                LITERACY_LEVELS.find((l) => l.level === activeLadderLevel) || LITERACY_LEVELS[0];
+              return (
+                <motion.div
+                  key={currentLvl.level}
+                  initial={{ opacity: 0, y: 15 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.25 }}
+                  className="bg-surface-crisp rounded-3xl p-6 sm:p-10 border border-muted-border shadow-sm space-y-6"
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-muted-border pb-6">
+                    <div>
+                      <div className="flex items-center gap-2 mb-2">
+                        <span className="px-3 py-1 rounded-full bg-secondary-fixed text-primary font-mono text-xs font-bold">
+                          LEVEL {currentLvl.level} • {currentLvl.duration}
+                        </span>
+                        <span className="text-xs text-teal-accent font-semibold">
+                          {currentLvl.badge}
+                        </span>
+                      </div>
+                      <h3 className="font-headline-lg text-xl sm:text-2xl font-bold text-primary">
+                        {currentLvl.title}
+                      </h3>
+                      <p className="text-xs text-secondary font-semibold mt-1" dir="rtl">
+                        {currentLvl.titleDari}
+                      </p>
+                    </div>
+
+                    <div className="p-3.5 rounded-2xl bg-surface-container text-right sm:text-left border border-muted-border">
+                      <span className="text-[11px] text-outline block">Safety Rating</span>
+                      <span className="text-xs font-bold text-teal-accent">{currentLvl.safetyScore}</span>
+                    </div>
+                  </div>
+
+                  <div className="space-y-3">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-outline">
+                      Curriculum Scope & Operational Objectives:
+                    </h4>
+                    <p className="text-sm text-on-surface-variant leading-relaxed">
+                      {currentLvl.description}
+                    </p>
+                  </div>
+
+                  <div>
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-outline mb-2">
+                      Tools & Workstations Mastered:
+                    </h4>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                      {currentLvl.tools.map((tool, idx) => (
+                        <div
+                          key={idx}
+                          className="p-3 rounded-xl bg-surface-container border border-muted-border flex items-center gap-2"
+                        >
+                          <span className="material-symbols-outlined text-secondary text-base">
+                            check_circle
+                          </span>
+                          <span className="text-xs font-semibold text-primary">{tool}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="p-4 rounded-2xl bg-secondary-fixed/20 border border-secondary-fixed/40 flex items-center justify-between flex-wrap gap-4">
+                    <div className="flex items-center gap-2 text-xs text-primary font-medium">
+                      <span className="material-symbols-outlined text-secondary text-lg">school</span>
+                      <span>Graduates receive dual-language cryptographic certificates verifiable via decentralized ledger.</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={onOpenJoin}
+                      className="px-5 py-2.5 rounded-full bg-primary hover:bg-secondary text-white text-xs font-bold shadow-md transition-colors cursor-pointer"
+                    >
+                      Enroll in Cohort VI
+                    </button>
+                  </div>
+                </motion.div>
+              );
+            })()}
+          </div>
+        )}
+
+        {/* TAB 4: INTERACTIVE COHORT SPONSORSHIP & IMPACT CALCULATOR */}
+        {activeTab === 'calculator' && (
+          <div className="max-w-4xl mx-auto space-y-8">
+            <div className="text-center space-y-3">
+              <span className="text-xs uppercase tracking-widest text-teal-accent font-bold">
+                Interactive Donor & Ally Modeling Tool
+              </span>
+              <h2 className="font-headline-lg text-2xl sm:text-3xl font-bold text-primary">
+                Sponsor an Autonomous Cohort
+              </h2>
+              <p className="text-xs sm:text-sm text-on-surface-variant max-w-xl mx-auto">
+                Customize your impact. Select your cohort size and preferred livelihood model to see the real-world tangible assets deployed and household income generated.
+              </p>
+            </div>
+
+            <div className="bg-surface-crisp rounded-3xl p-6 sm:p-10 border border-muted-border shadow-md space-y-8">
+              {/* Cohort Size Selector */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-bold uppercase tracking-wider text-outline">
+                    Step 1: Choose Cohort Size (Number of Women Supported)
+                  </label>
+                  <span className="text-lg font-bold text-primary">{cohortSize} Women</span>
+                </div>
+                <div className="grid grid-cols-4 gap-2.5">
+                  {[10, 25, 50, 100].map((size) => (
+                    <button
+                      key={size}
+                      type="button"
+                      onClick={() => setCohortSize(size)}
+                      className={`py-3 rounded-2xl font-bold text-xs transition-all cursor-pointer ${
+                        cohortSize === size
+                          ? 'bg-primary text-white shadow-sm'
+                          : 'bg-surface-container text-primary hover:bg-surface-container-high'
+                      }`}
+                    >
+                      {size} Women
+                    </button>
+                  ))}
+                </div>
               </div>
-              <div className="flex flex-col gap-1.5">
-                <h4 className="font-headline-sm text-headline-sm text-primary font-bold">
-                  Humanitarian Response
-                </h4>
-                <p className="font-body-sm text-body-sm text-on-surface-variant">
-                  Rapid mutual aid, seasonal survival kits, and emergency provisions during periods of
-                  regional shock.
-                </p>
+
+              {/* Livelihood Model Selector */}
+              <div className="space-y-3">
+                <label className="text-xs font-bold uppercase tracking-wider text-outline block">
+                  Step 2: Select Focus Livelihood Pathway
+                </label>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  {LIVELIHOOD_MODELS.map((model) => (
+                    <button
+                      key={model.code}
+                      type="button"
+                      onClick={() => setSelectedCalcModelCode(model.code)}
+                      className={`p-3 rounded-2xl border text-left transition-all cursor-pointer ${
+                        selectedCalcModelCode === model.code
+                          ? 'bg-teal-accent text-white border-teal-accent shadow-sm'
+                          : 'bg-surface-crisp border-muted-border text-primary hover:bg-surface-container'
+                      }`}
+                    >
+                      <span className="text-xs font-mono font-bold block">{model.code}</span>
+                      <span className="text-[11px] font-semibold line-clamp-1 block">
+                        {model.title}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Calculated Results Card */}
+              <div className="p-6 rounded-3xl bg-surface-container border border-muted-border space-y-6">
+                <div className="flex items-center justify-between border-b border-muted-border pb-4">
+                  <div>
+                    <span className="text-xs text-outline block">Estimated Total Cohort Grant:</span>
+                    <span className="text-2xl sm:text-3xl font-bold text-teal-accent">
+                      ${totalBudget.toLocaleString()} USD
+                    </span>
+                  </div>
+                  <div className="text-right">
+                    <span className="text-xs text-outline block">Per Beneficiary Allocation:</span>
+                    <span className="text-base font-bold text-primary">${costPerWoman} / 3 Months</span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                  <div className="p-3.5 rounded-2xl bg-surface-crisp border border-muted-border">
+                    <span className="text-outline block mb-1">Solar Workstation Kits:</span>
+                    <span className="text-lg font-bold text-primary">{solarKitsCount} Units</span>
+                    <p className="text-[11px] text-outline mt-0.5">Pre-loaded offline storage & solar battery</p>
+                  </div>
+                  <div className="p-3.5 rounded-2xl bg-surface-crisp border border-muted-border">
+                    <span className="text-outline block mb-1">Est. Monthly Revenue:</span>
+                    <span className="text-lg font-bold text-secondary">
+                      ${monthlyHouseholdRevenue.toLocaleString()} / mo
+                    </span>
+                    <p className="text-[11px] text-outline mt-0.5">Direct sustainable household income</p>
+                  </div>
+                  <div className="p-3.5 rounded-2xl bg-surface-crisp border border-muted-border">
+                    <span className="text-outline block mb-1">Safety & Mentorship:</span>
+                    <span className="text-lg font-bold text-primary">1:1 Diaspora Pair</span>
+                    <p className="text-[11px] text-outline mt-0.5">Encrypted isolated weekly reviews</p>
+                  </div>
+                </div>
+
+                <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-4">
+                  <span className="text-xs text-outline">
+                    All disbursements managed under 501(c)(3) fiscal escrow with zero administrative deduction.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handlePledgeCohortFromCalc}
+                    className="w-full sm:w-auto px-7 py-3.5 rounded-full bg-primary hover:bg-secondary text-white font-bold text-xs shadow-md transition-colors cursor-pointer inline-flex items-center justify-center gap-2"
+                  >
+                    <span className="material-symbols-outlined text-base">favorite</span>
+                    <span>Pledge This Cohort (${totalBudget.toLocaleString()})</span>
+                  </button>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      </section>
+        )}
+      </div>
     </div>
   );
 }

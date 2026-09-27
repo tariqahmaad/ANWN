@@ -115,6 +115,20 @@ export default function Footer({ onNavigate, onOpenDocument }: FooterProps) {
                 Our Mandate
               </button>
               <button
+                onClick={() => onNavigate('stories')}
+                className="text-left hover:text-mint-soft transition-colors cursor-pointer text-mint-soft font-semibold"
+                type="button"
+              >
+                Success Stories (FR-36)
+              </button>
+              <button
+                onClick={() => onNavigate('partners')}
+                className="text-left hover:text-mint-soft transition-colors cursor-pointer"
+                type="button"
+              >
+                Partners & Donors
+              </button>
+              <button
                 onClick={() => onNavigate('about-us')}
                 className="text-left hover:text-mint-soft transition-colors cursor-pointer"
                 type="button"
@@ -122,25 +136,11 @@ export default function Footer({ onNavigate, onOpenDocument }: FooterProps) {
                 Governing Council
               </button>
               <button
-                onClick={() => onNavigate('news-events')}
-                className="text-left hover:text-mint-soft transition-colors cursor-pointer"
+                onClick={() => onNavigate('admin')}
+                className="text-left hover:text-mint-soft transition-colors cursor-pointer font-mono text-[11px] text-surface-variant/70"
                 type="button"
               >
-                Institutional Press
-              </button>
-              <button
-                onClick={() => onNavigate('gallery')}
-                className="text-left hover:text-mint-soft transition-colors cursor-pointer"
-                type="button"
-              >
-                Field Documentation
-              </button>
-              <button
-                onClick={() => onNavigate('contact')}
-                className="text-left hover:text-mint-soft transition-colors cursor-pointer"
-                type="button"
-              >
-                Secure Intake Portal
+                Admin CMS Portal
               </button>
             </div>
           </div>

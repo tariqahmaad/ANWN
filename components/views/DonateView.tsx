@@ -1,6 +1,10 @@
 'use client';
 
 import React, { useState } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
+import { LIVELIHOOD_MODELS } from '@/lib/data';
+import PledgeCertificateModal from '@/components/modals/PledgeCertificateModal';
+import { useToast } from '@/components/Toast';
 
 interface DonateViewProps {
   onNavigate: (path: string) => void;
@@ -17,6 +21,22 @@ interface DonateViewProps {
   onOpenPartner: () => void;
 }
 
+const CURRENCIES = [
+  { code: 'USD', symbol: '$', rate: 1.0 },
+  { code: 'EUR', symbol: '€', rate: 0.92 },
+  { code: 'GBP', symbol: '£', rate: 0.78 },
+  { code: 'CAD', symbol: 'C$', rate: 1.36 },
+  { code: 'AUD', symbol: 'A$', rate: 1.52 },
+];
+
+function generatePledgeCode() {
+  return `ANWN-PLG-${Date.now().toString(36).toUpperCase()}`;
+}
+
+function getFormattedPledgeDate() {
+  return new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+}
+
 export default function DonateView({
   onNavigate,
   onDonationSuccess,
@@ -24,635 +44,652 @@ export default function DonateView({
   onOpenVolunteer,
   onOpenPartner,
 }: DonateViewProps) {
+  const { showToast } = useToast();
   const [activeTab, setActiveTab] = useState<'donate' | 'volunteer' | 'membership'>('donate');
-  const [frequency, setFrequency] = useState<'onetime' | 'monthly'>('onetime');
-  const [selectedAmount, setSelectedAmount] = useState<number | 'custom'>(100);
-  const [customAmount, setCustomAmount] = useState<string>('150');
+  const [selectedCurrency, setSelectedCurrency] = useState(CURRENCIES[0]);
+  const [selectedAmountUSD, setSelectedAmountUSD] = useState<number | 'custom'>(100);
+  const [customAmountUSD, setCustomAmountUSD] = useState<string>('500');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
-  const [dedication, setDedication] = useState('');
+  const [phone, setPhone] = useState('');
+  const [notes, setNotes] = useState('');
   const [anonymous, setAnonymous] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [pledgeSubmitted, setPledgeSubmitted] = useState(false);
+  const [certificateData, setCertificateData] = useState<{
+    amount: number;
+    currency: string;
+    cohortName?: string;
+    donorName: string;
+    designation: string;
+    date: string;
+    refCode: string;
+  } | null>(null);
 
-  const amountValues = [25, 50, 100, 250];
+  // Volunteer form state
+  const [volName, setVolName] = useState('');
+  const [volEmail, setVolEmail] = useState('');
+  const [volSkills, setVolSkills] = useState('Curriculum & Digital Mentorship');
+  const [volAvailability, setVolAvailability] = useState('2-4 hours/week');
+  const [volSubmitted, setVolSubmitted] = useState(false);
+
+  // Membership form state
+  const [memOrg, setMemOrg] = useState('');
+  const [memName, setMemName] = useState('');
+  const [memEmail, setMemEmail] = useState('');
+  const [memType, setMemType] = useState('Diaspora Professional Guild');
+  const [memSubmitted, setMemSubmitted] = useState(false);
+
+  const amountValues = [25, 50, 100, 250, 500];
+
+  const currentUSDAmount =
+    selectedAmountUSD === 'custom' ? parseFloat(customAmountUSD) || 100 : selectedAmountUSD;
+  const currentConvertedAmount = Math.round(currentUSDAmount * selectedCurrency.rate);
 
   const getImpactMessage = () => {
-    if (selectedAmount === 25) {
+    if (selectedAmountUSD === 25) {
       return (
         <>
-          <strong className="font-semibold text-primary">$25</strong> supplies offline educational
-          text caches and digital storage pen-drives for 3 self-taught students.
+          <strong className="font-semibold text-primary">
+            {selectedCurrency.symbol}{Math.round(25 * selectedCurrency.rate)}
+          </strong>{' '}
+          supplies an encrypted offline educational text cache and solar flash drive for 2 home-based secondary students.
         </>
       );
     }
-    if (selectedAmount === 50) {
+    if (selectedAmountUSD === 50) {
       return (
         <>
-          <strong className="font-semibold text-primary">$50</strong> covers 2 weeks of emergency
-          food stipends and heating coal for a displaced woman-headed household.
+          <strong className="font-semibold text-primary">
+            {selectedCurrency.symbol}{Math.round(50 * selectedCurrency.rate)}
+          </strong>{' '}
+          funds 1 woman&apos;s full seat in a 4-week Digital Literacy Cohort (Level 1–2 online safety & encrypted workflows).
         </>
       );
     }
-    if (selectedAmount === 100) {
+    if (selectedAmountUSD === 100) {
       return (
         <>
-          <strong className="font-semibold text-primary">$100</strong> provides 1 full month of
-          secure distance learning kits, offline solar storage tablets, and vocational supplies for a
-          student cohort.
+          <strong className="font-semibold text-primary">
+            {selectedCurrency.symbol}{Math.round(100 * selectedCurrency.rate)}
+          </strong>{' '}
+          provides 1 complete solar learning tablet with pre-loaded STEM curricula and 3 months of emergency data connectivity.
         </>
       );
     }
-    if (selectedAmount === 250) {
+    if (selectedAmountUSD === 250) {
       return (
         <>
-          <strong className="font-semibold text-primary">$250</strong> establishes an entire
-          clandestine underground library pod with 60+ curriculum texts and a private mobile router.
+          <strong className="font-semibold text-primary">
+            {selectedCurrency.symbol}{Math.round(250 * selectedCurrency.rate)}
+          </strong>{' '}
+          establishes an underground community study pod with a private cellular router, stationery supplies, and 60+ textbooks.
         </>
       );
     }
-    const val = parseFloat(customAmount) || 0;
+    if (selectedAmountUSD === 500) {
+      return (
+        <>
+          <strong className="font-semibold text-primary">
+            {selectedCurrency.symbol}{Math.round(500 * selectedCurrency.rate)}
+          </strong>{' '}
+          funds starter vocational toolkits (commercial sewing machines and cloth bundles) for a Track 2 Model M3 cooperative pod of 5 women.
+        </>
+      );
+    }
     return (
       <>
-        <strong className="font-semibold text-primary">${val > 0 ? val : 'Every single dollar'}</strong>{' '}
-        is strategically converted into untraceable aid, distance education materials, and local emergency
-        shelter across 34 provinces.
+        <strong className="font-semibold text-primary">
+          {selectedCurrency.symbol}{currentConvertedAmount.toLocaleString()}
+        </strong>{' '}
+        directly finances verified cohort curricula, teacher stipends, and humanitarian mutual aid with zero administrative leakage.
       </>
     );
   };
 
-  const handleProcessDonation = (method: 'card' | 'paypal') => {
-    const finalAmount =
-      selectedAmount === 'custom' ? parseFloat(customAmount) || 50 : selectedAmount;
-    if (!email.trim()) {
-      alert('Please provide an email address for your confidential tax-deductible receipt.');
-      return;
-    }
-    setIsSubmitting(true);
-    setTimeout(() => {
-      setIsSubmitting(false);
-      onDonationSuccess({
-        amount: finalAmount,
-        frequency: frequency === 'onetime' ? 'One-time Solidarity Gift' : 'Monthly Recurring Sustainer',
-        donorName: fullName || 'Anonymous Supporter',
-        email,
-        anonymous,
-        method: method === 'card' ? 'Credit Card (Stripe Encrypted)' : 'PayPal Giving Fund',
-      });
-    }, 700);
+  const handlePledgeSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const refCode = generatePledgeCode();
+    const dateStr = getFormattedPledgeDate();
+
+    const cert = {
+      amount: currentConvertedAmount,
+      currency: selectedCurrency.code,
+      donorName: anonymous ? 'Anonymous Ally' : fullName || 'Valued Donor',
+      designation: 'Decentralized Afghan Women Livelihoods & Education',
+      date: dateStr,
+      refCode,
+    };
+
+    setCertificateData(cert);
+    setPledgeSubmitted(true);
+    showToast('Pledge intent recorded! You can now view your official certificate.', 'success', 'verified');
+
+    onDonationSuccess({
+      amount: currentConvertedAmount,
+      frequency: 'Pledge Intent for Direct Bank Transfer',
+      donorName: fullName || 'Anonymous Supporter',
+      email: email || 'confidential@pledge.anwn.af',
+      anonymous,
+      method: `Bank Wire via Fiscal Sponsor (${selectedCurrency.code})`,
+    });
   };
 
   return (
-    <div className="flex flex-col w-full">
-      {/* Top Subtle Atmosphere */}
-      <div className="relative w-full overflow-hidden">
-        <div className="absolute -top-32 left-1/2 -translate-x-1/2 w-[850px] h-[340px] bg-gradient-to-b from-primary-fixed-dim/25 via-surface-variant/30 to-transparent blur-3xl pointer-events-none rounded-full" />
-
-        <div className="max-w-7xl mx-auto px-6 lg:px-12 py-10 lg:py-14 relative z-10">
-          {/* Editorial Page Heading */}
-          <div className="max-w-3xl mb-12">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-secondary-fixed text-primary font-label-sm text-label-sm mb-4 border border-secondary-fixed-dim/40">
-              <span className="material-symbols-outlined text-[16px] text-teal-accent">
-                verified_user
-              </span>
-              <span className="font-semibold">Dignified Direct Support Initiative</span>
-            </div>
-            <h1 className="font-display-hero text-display-hero text-primary tracking-tight font-bold">
-              Support Our Mission
-            </h1>
-            <p className="font-body-lg text-body-lg text-on-surface-variant mt-3 leading-relaxed">
-              Your support directly enables us to provide education, emergency relief, leadership
-              training, and sustainable livelihood support to Afghan women and girls across all
-              provinces.
-            </p>
+    <div className="w-full pb-20">
+      {/* Title Strip */}
+      <section className="bg-primary text-surface py-12 md:py-16 border-b border-primary-container">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-12">
+          <div className="flex items-center gap-2 text-primary-fixed-dim font-label-sm text-xs mb-3">
+            <button
+              onClick={() => onNavigate('home')}
+              className="hover:text-surface transition-colors cursor-pointer"
+            >
+              Home
+            </button>
+            <span>/</span>
+            <span className="text-surface font-semibold">Support Our Mission</span>
           </div>
 
-          {/* Main Dual Column Workspace */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
-            {/* Left Column: Interactive Donation Console */}
-            <div className="lg:col-span-7 bg-surface-crisp rounded-xl shadow-[0_4px_24px_-4px_rgba(60,21,123,0.08)] p-6 sm:p-9 relative border border-muted-border">
-              {/* Mode Tabs (Donate / Volunteer / Membership) */}
-              <div className="flex items-center gap-2 bg-surface-container-low p-1.5 rounded-full max-w-md mb-8 border border-muted-border">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('donate')}
-                  className={`flex-1 py-2 px-4 rounded-full font-label-md text-label-md text-center transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-                    activeTab === 'donate'
-                      ? 'bg-primary-container text-on-primary shadow-sm font-bold'
-                      : 'text-on-surface-variant hover:text-primary hover:bg-surface-crisp/60'
-                  }`}
-                >
-                  <span className="material-symbols-outlined text-[16px]">favorite</span>
-                  <span>Donate</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveTab('volunteer');
-                    onOpenVolunteer();
-                  }}
-                  className={`flex-1 py-2 px-4 rounded-full font-label-md text-label-md text-center transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-                    activeTab === 'volunteer'
-                      ? 'bg-primary-container text-on-primary shadow-sm font-bold'
-                      : 'text-on-surface-variant hover:text-primary hover:bg-surface-crisp/60'
-                  }`}
-                >
-                  <span className="material-symbols-outlined text-[16px]">group_add</span>
-                  <span>Volunteer</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveTab('membership');
-                    onOpenPartner();
-                  }}
-                  className={`flex-1 py-2 px-4 rounded-full font-label-md text-label-md text-center transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-                    activeTab === 'membership'
-                      ? 'bg-primary-container text-on-primary shadow-sm font-bold'
-                      : 'text-on-surface-variant hover:text-primary hover:bg-surface-crisp/60'
-                  }`}
-                >
-                  <span className="material-symbols-outlined text-[16px]">shield_person</span>
-                  <span>Membership</span>
-                </button>
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+            <div>
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-secondary-fixed/20 border border-secondary-fixed/40 text-mint-soft text-xs font-semibold uppercase tracking-wider mb-3">
+                <span className="material-symbols-outlined text-[15px]">verified_user</span>
+                Direct Impact Initiative • 100% Transparent
+              </div>
+              <h1 className="font-headline-lg text-3xl md:text-5xl font-bold tracking-tight text-surface">
+                Invest in Afghan Women&apos;s Future
+              </h1>
+              <p className="font-body-md text-surface-variant max-w-2xl mt-3 text-base md:text-lg leading-relaxed">
+                Direct community solidarity. Every dollar directly fuels encrypted digital classrooms,
+                underground vocational cooperatives, and humanitarian relief across all 34 provinces.
+              </p>
+            </div>
+
+            {/* Fiscal Sponsor Disclaimer (FR-50 & ADR-008) */}
+            <div className="bg-primary-container/90 border border-secondary/30 rounded-2xl p-4 max-w-sm text-xs text-surface-variant leading-relaxed">
+              <div className="flex items-center gap-2 text-mint-soft font-semibold mb-1">
+                <span className="material-symbols-outlined text-[16px]">account_balance</span>
+                501(c)(3) Fiscal Sponsorship
+              </div>
+              All tax-deductible wire contributions are received and screened by our registered US/EU partner,{' '}
+              <strong>Afghan Women Educational Alliance (AWEHA)</strong>, in strict compliance with OFAC humanitarian
+              regulations.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Tab Switcher */}
+      <section className="bg-surface-crisp border-b border-muted-border py-3 sticky top-[120px] z-30 shadow-sm">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-12 flex items-center justify-center">
+          <div className="inline-flex p-1 bg-surface-container rounded-2xl border border-muted-border flex-wrap gap-1">
+            <button
+              type="button"
+              onClick={() => setActiveTab('donate')}
+              className={`px-5 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
+                activeTab === 'donate'
+                  ? 'bg-primary text-white shadow-sm'
+                  : 'text-outline hover:text-primary'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[16px]">favorite</span>
+              <span>Ways to Give (Pledge)</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('volunteer')}
+              className={`px-5 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
+                activeTab === 'volunteer'
+                  ? 'bg-primary text-white shadow-sm'
+                  : 'text-outline hover:text-primary'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[16px]">person_add</span>
+              <span>Volunteer Your Skills</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('membership')}
+              className={`px-5 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
+                activeTab === 'membership'
+                  ? 'bg-primary text-white shadow-sm'
+                  : 'text-outline hover:text-primary'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[16px]">handshake</span>
+              <span>Institutional Alliance</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* Tab 1: Ways to Give & Pledge Form */}
+      {activeTab === 'donate' && (
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-12 pt-10">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            {/* Left Console: Pledge Amount & Form */}
+            <div className="lg:col-span-7 bg-surface-crisp rounded-3xl border border-muted-border p-6 sm:p-8 shadow-sm">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-6 pb-4 border-b border-muted-border gap-4">
+                <div>
+                  <h2 className="font-headline-sm text-xl font-bold text-primary">
+                    Informational Pledge & Impact Calculator
+                  </h2>
+                  <p className="text-xs text-outline mt-0.5">
+                    Select your preferred currency and tangible cohort impact milestone below
+                  </p>
+                </div>
+
+                {/* Currency Switcher */}
+                <div className="flex items-center gap-1 bg-surface-container p-1 rounded-xl border border-muted-border self-start sm:self-auto">
+                  {CURRENCIES.map((cur) => (
+                    <button
+                      key={cur.code}
+                      type="button"
+                      onClick={() => setSelectedCurrency(cur)}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                        selectedCurrency.code === cur.code
+                          ? 'bg-primary text-white shadow-xs'
+                          : 'text-outline hover:text-primary'
+                      }`}
+                    >
+                      {cur.code}
+                    </button>
+                  ))}
+                </div>
               </div>
 
-              {/* Donation Form Body */}
-              <form className="space-y-7" onSubmit={(e) => e.preventDefault()}>
-                {/* Frequency Selector */}
-                <div>
-                  <label className="block font-label-md text-label-md text-on-surface mb-2.5 font-semibold">
-                    Giving Frequency
-                  </label>
-                  <div className="grid grid-cols-2 gap-3 max-w-sm">
-                    <button
-                      type="button"
-                      onClick={() => setFrequency('onetime')}
-                      className={`flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg font-label-md text-label-md transition-colors cursor-pointer ${
-                        frequency === 'onetime'
-                          ? 'text-primary bg-surface-container-high font-bold border border-secondary/30'
-                          : 'text-on-surface-variant bg-surface-container-low hover:bg-surface-container-high hover:text-primary'
-                      }`}
-                    >
-                      <span className="material-symbols-outlined text-[18px]">bolt</span>
-                      <span>One-time</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setFrequency('monthly')}
-                      className={`flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg font-label-md text-label-md transition-colors cursor-pointer ${
-                        frequency === 'monthly'
-                          ? 'text-primary bg-surface-container-high font-bold border border-secondary/30'
-                          : 'text-on-surface-variant bg-surface-container-low hover:bg-surface-container-high hover:text-primary'
-                      }`}
-                    >
-                      <span className="material-symbols-outlined text-[18px]">autorenew</span>
-                      <span>Monthly Giving</span>
-                    </button>
-                  </div>
+              {/* Amount Picker */}
+              <div className="mb-6">
+                <label className="block text-xs font-bold text-primary uppercase tracking-wider mb-2.5">
+                  Select Impact Tier ({selectedCurrency.code})
+                </label>
+                <div className="grid grid-cols-3 sm:grid-cols-5 gap-2.5">
+                  {amountValues.map((amt) => {
+                    const converted = Math.round(amt * selectedCurrency.rate);
+                    return (
+                      <button
+                        key={amt}
+                        type="button"
+                        onClick={() => setSelectedAmountUSD(amt)}
+                        className={`py-3 px-2 rounded-xl text-center font-bold text-xs sm:text-sm transition-all cursor-pointer border ${
+                          selectedAmountUSD === amt
+                            ? 'bg-primary text-white border-primary shadow-sm'
+                            : 'bg-surface-container text-primary border-muted-border hover:border-secondary'
+                        }`}
+                      >
+                        {selectedCurrency.symbol}{converted}
+                      </button>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    onClick={() => setSelectedAmountUSD('custom')}
+                    className={`py-3 px-2 rounded-xl text-center font-bold text-xs sm:text-sm transition-all cursor-pointer border col-span-3 sm:col-span-1 ${
+                      selectedAmountUSD === 'custom'
+                        ? 'bg-primary text-white border-primary shadow-sm'
+                        : 'bg-surface-container text-primary border-muted-border hover:border-secondary'
+                    }`}
+                  >
+                    Custom
+                  </button>
                 </div>
 
-                {/* Amount Selector Grid */}
-                <div>
-                  <div className="flex items-center justify-between mb-2.5">
-                    <label className="font-label-md text-label-md text-on-surface font-semibold">
-                      Select Amount (USD)
-                    </label>
-                    <span className="font-label-sm text-label-sm text-teal-accent flex items-center gap-1 font-semibold">
-                      <span className="material-symbols-outlined text-[15px]">lock_reset</span> Tax
-                      Deductible
+                {/* Custom Amount Input */}
+                {selectedAmountUSD === 'custom' && (
+                  <div className="mt-3 relative">
+                    <span className="absolute left-4 top-1/2 -translate-y-1/2 font-bold text-outline text-sm">
+                      {selectedCurrency.symbol}
                     </span>
-                  </div>
-
-                  <div className="grid grid-cols-3 sm:grid-cols-5 gap-2.5 mb-3">
-                    {amountValues.map((amt) => {
-                      const isSelected = selectedAmount === amt;
-                      return (
-                        <button
-                          key={amt}
-                          type="button"
-                          onClick={() => setSelectedAmount(amt)}
-                          className={`py-3 px-2 rounded-lg font-label-md text-label-md text-center transition-all cursor-pointer font-bold ${
-                            isSelected
-                              ? 'bg-primary-container text-on-primary shadow-md'
-                              : 'bg-surface-container-low text-on-surface hover:bg-surface-container border border-muted-border'
-                          }`}
-                        >
-                          ${amt}
-                        </button>
-                      );
-                    })}
-                    <button
-                      type="button"
-                      onClick={() => setSelectedAmount('custom')}
-                      className={`py-3 px-2 rounded-lg font-label-md text-label-md text-center transition-all cursor-pointer font-bold ${
-                        selectedAmount === 'custom'
-                          ? 'bg-primary-container text-on-primary shadow-md'
-                          : 'bg-surface-container-low text-on-surface hover:bg-surface-container border border-muted-border'
-                      }`}
-                    >
-                      Other
-                    </button>
-                  </div>
-
-                  {/* Contextual Impact Statement */}
-                  <div className="p-3.5 rounded-lg bg-surface-container-low flex items-start gap-2.5 border border-muted-border">
-                    <span className="material-symbols-outlined text-teal-accent text-[20px] shrink-0 mt-0.5">
-                      auto_awesome
-                    </span>
-                    <p className="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">
-                      {getImpactMessage()}
-                    </p>
-                  </div>
-
-                  {/* Custom Amount Input */}
-                  {selectedAmount === 'custom' && (
-                    <div className="mt-3 relative rounded-lg bg-surface-container-low p-1 border border-secondary/40">
-                      <span className="absolute left-4 top-1/2 -translate-y-1/2 font-headline-sm text-headline-sm text-primary font-bold">
-                        $
-                      </span>
-                      <input
-                        type="number"
-                        min="5"
-                        value={customAmount}
-                        onChange={(e) => setCustomAmount(e.target.value)}
-                        placeholder="Enter custom amount in USD"
-                        className="w-full pl-9 pr-4 py-2.5 bg-transparent font-headline-sm text-headline-sm text-primary placeholder:text-outline focus:outline-none font-bold"
-                      />
-                    </div>
-                  )}
-                </div>
-
-                {/* Donor Identification Details */}
-                <div className="space-y-4">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block font-label-sm text-label-sm text-on-surface mb-1.5 font-semibold">
-                        Full Name *
-                      </label>
-                      <input
-                        className="w-full px-4 py-2.5 rounded-lg bg-surface-container-low text-on-surface font-body-md text-body-md placeholder:text-outline focus:bg-surface-crisp focus:outline-none shadow-inner border border-muted-border"
-                        placeholder="e.g., Soraya Tarzi"
-                        type="text"
-                        value={fullName}
-                        onChange={(e) => setFullName(e.target.value)}
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-label-sm text-label-sm text-on-surface mb-1.5 font-semibold">
-                        Email Address *
-                      </label>
-                      <input
-                        className="w-full px-4 py-2.5 rounded-lg bg-surface-container-low text-on-surface font-body-md text-body-md placeholder:text-outline focus:bg-surface-crisp focus:outline-none shadow-inner border border-muted-border"
-                        placeholder="donor@institution.org"
-                        type="email"
-                        required
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block font-label-sm text-label-sm text-on-surface mb-1.5 font-semibold">
-                      Dedication Note (Optional)
-                    </label>
-                    <textarea
-                      className="w-full px-4 py-2.5 rounded-lg bg-surface-container-low text-on-surface font-body-md text-body-md placeholder:text-outline focus:bg-surface-crisp focus:outline-none shadow-inner resize-none border border-muted-border"
-                      placeholder="In memory of, in honor of, or a message of solidarity to Afghan youth..."
-                      rows={2}
-                      value={dedication}
-                      onChange={(e) => setDedication(e.target.value)}
-                    />
-                  </div>
-
-                  {/* Anonymous Toggle */}
-                  <label className="flex items-center gap-3 cursor-pointer select-none">
                     <input
-                      type="checkbox"
-                      checked={anonymous}
-                      onChange={(e) => setAnonymous(e.target.checked)}
-                      className="w-4 h-4 rounded bg-surface-container text-primary-container accent-primary"
+                      type="number"
+                      min="10"
+                      value={customAmountUSD}
+                      onChange={(e) => setCustomAmountUSD(e.target.value)}
+                      placeholder="Enter amount"
+                      className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-muted-border bg-surface-container font-bold text-sm text-primary focus:outline-none focus:ring-2 focus:ring-secondary/40"
                     />
-                    <span className="font-body-sm text-body-sm text-on-surface-variant">
-                      Keep my contribution anonymous in public donor registers
-                    </span>
+                  </div>
+                )}
+              </div>
+
+              {/* Dynamic Impact Summary Box */}
+              <div className="p-4 rounded-2xl bg-secondary-fixed/20 border border-secondary/20 mb-6 text-xs sm:text-sm text-primary leading-relaxed">
+                <div className="flex items-center gap-1.5 font-bold mb-1 text-secondary">
+                  <span className="material-symbols-outlined text-base">spa</span>
+                  <span>Direct Field Allocation:</span>
+                </div>
+                <p>{getImpactMessage()}</p>
+              </div>
+
+              {/* Pledge Form */}
+              <form onSubmit={handlePledgeSubmit} className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-primary mb-1">
+                      Full Name or Pseudonym *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      placeholder="e.g. Maria Rahimi or Anonymous Ally"
+                      className="w-full px-4 py-2.5 rounded-xl border border-muted-border bg-surface-container text-xs text-primary focus:outline-none focus:ring-2 focus:ring-secondary/40"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-primary mb-1">
+                      Email for Tax Receipt *
+                    </label>
+                    <input
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="maria@example.org"
+                      className="w-full px-4 py-2.5 rounded-xl border border-muted-border bg-surface-container text-xs text-primary focus:outline-none focus:ring-2 focus:ring-secondary/40"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 pt-1">
+                  <input
+                    type="checkbox"
+                    id="anon-check"
+                    checked={anonymous}
+                    onChange={(e) => setAnonymous(e.target.checked)}
+                    className="w-4 h-4 rounded text-secondary focus:ring-secondary"
+                  />
+                  <label htmlFor="anon-check" className="text-xs text-outline cursor-pointer select-none">
+                    Keep my contribution strictly confidential (do not display name in donor lists).
                   </label>
                 </div>
 
-                {/* Payment Action Buttons */}
-                <div className="pt-2 flex flex-col sm:flex-row gap-3">
+                <div className="pt-4 flex flex-col sm:flex-row items-center gap-3">
                   <button
-                    onClick={() => handleProcessDonation('card')}
-                    disabled={isSubmitting}
-                    className="flex-1 bg-gradient-to-r from-primary-container to-secondary text-on-primary font-label-md text-label-md py-3.5 px-6 rounded-lg shadow-md hover:shadow-xl hover:from-primary hover:to-secondary-container transition-all flex items-center justify-center gap-2 cursor-pointer font-bold disabled:opacity-50"
-                    type="button"
+                    type="submit"
+                    className="w-full sm:w-auto px-7 py-3 rounded-full bg-primary hover:bg-secondary text-white font-bold text-xs shadow-md transition-all cursor-pointer inline-flex items-center justify-center gap-2"
                   >
-                    <span className="material-symbols-outlined text-[20px]">credit_card</span>
-                    <span>{isSubmitting ? 'Securing Transaction...' : 'Donate Now with Card'}</span>
-                  </button>
-
-                  <button
-                    onClick={() => handleProcessDonation('paypal')}
-                    disabled={isSubmitting}
-                    className="sm:w-1/3 bg-secondary-fixed text-primary font-label-md text-label-md py-3.5 px-5 rounded-lg hover:bg-secondary-fixed-dim transition-all flex items-center justify-center gap-2 cursor-pointer font-bold border border-secondary-fixed-dim"
-                    type="button"
-                  >
-                    <span className="material-symbols-outlined text-[20px] text-teal-accent">payments</span>
-                    <span>PayPal</span>
-                  </button>
-                </div>
-
-                {/* Security Footprint */}
-                <div className="pt-2 flex flex-wrap items-center justify-between gap-3 text-outline">
-                  <div className="flex items-center gap-1.5 font-label-sm text-label-sm">
-                    <span className="material-symbols-outlined text-mint-soft text-[16px]">lock</span>
-                    <span>256-Bit Bank Encryption</span>
-                  </div>
-                  <div className="flex items-center gap-1.5 font-label-sm text-label-sm">
-                    <span className="material-symbols-outlined text-mint-soft text-[16px]">policy</span>
-                    <span>Audit Transparency</span>
-                  </div>
-                  <div className="flex items-center gap-1.5 font-label-sm text-label-sm">
-                    <span className="material-symbols-outlined text-mint-soft text-[16px]">
-                      assured_workload
+                    <span className="material-symbols-outlined text-base">check_circle</span>
+                    <span>
+                      Submit Pledge ({selectedCurrency.symbol}{currentConvertedAmount.toLocaleString()})
                     </span>
-                    <span>Afghan-Led 501(c)(3) Partnered</span>
-                  </div>
+                  </button>
+
+                  {certificateData && (
+                    <button
+                      type="button"
+                      onClick={() => setCertificateData({ ...certificateData })}
+                      className="w-full sm:w-auto px-5 py-3 rounded-full border border-secondary text-secondary hover:bg-surface-container font-bold text-xs transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5"
+                    >
+                      <span className="material-symbols-outlined text-base">print</span>
+                      <span>View Pledge Slip</span>
+                    </button>
+                  )}
                 </div>
               </form>
             </div>
 
-            {/* Right Column: Featured Beneficiary & Human Rights Voice */}
-            <div className="lg:col-span-5 flex flex-col gap-6">
-              {/* Beneficiary Feature Card */}
-              <div className="bg-surface-crisp rounded-xl shadow-[0_4px_24px_-4px_rgba(60,21,123,0.08)] overflow-hidden flex flex-col border border-muted-border">
-                <div className="relative h-72 sm:h-80 w-full overflow-hidden">
-                  <img
-                    className="w-full h-full object-cover object-top"
-                    alt="Parisa H. - Vocational Computer Literacy Coordinator"
-                    src="https://lh3.googleusercontent.com/aida-public/AB6AXuC0AgnyS6eaEFsotAyQm08MyOOXRRqTao5xrK-uZF5swSsePvBDlMAr1PQ_9y18_kA2d-iKq5Uy_B9nkzkEfjrVb79XihRN9kQ7vPPQI_RKKwPfJPI7I10tuve8hTJyIEEU6A1QPSs9LCoM4HtNZ8e18N3LzpkKoR9T9uoUYXmrDtk9gfirFAF6lDZh4XnQefZxa2qtQzlT1oV2aoNiVImaex8GbeWDIQE85piv8Iv_pemem5_wBUdS"
-                    referrerPolicy="no-referrer"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-slate-text/90 via-slate-text/30 to-transparent" />
-                  <div className="absolute top-4 right-4">
-                    <span className="bg-primary-container/90 text-surface font-label-sm text-label-sm px-3 py-1 rounded-full backdrop-blur-md border border-white/20 font-semibold">
-                      Field Testimonial
-                    </span>
+            {/* Right Column: Wire Transfer & Fiscal Details */}
+            <div className="lg:col-span-5 space-y-6">
+              <div className="bg-surface-crisp rounded-3xl border border-muted-border p-6 sm:p-7 shadow-sm space-y-4">
+                <div className="flex items-center gap-2 text-primary font-bold text-base">
+                  <span className="material-symbols-outlined text-secondary text-xl">account_balance</span>
+                  <h3>Direct Wire & Fiscal Sponsor Escrow</h3>
+                </div>
+                <p className="text-xs text-on-surface-variant leading-relaxed">
+                  In compliance with humanitarian banking regulations, all major grants and wire pledges are cleared through our 501(c)(3) fiscal sponsor with OFAC licenses.
+                </p>
+
+                <div className="space-y-2 text-xs p-4 rounded-2xl bg-surface-container border border-muted-border font-mono">
+                  <div className="flex justify-between">
+                    <span className="text-outline">Account Name:</span>
+                    <span className="font-bold text-primary">AWEHA / ANWN Escrow</span>
                   </div>
-                  <div className="absolute bottom-4 left-5 right-5 text-on-primary">
-                    <div className="font-headline-sm text-headline-sm text-surface tracking-tight font-bold">
-                      Parisa H.
-                    </div>
-                    <div className="font-label-sm text-label-sm text-mint-soft">
-                      Vocational Computer Literacy Coordinator • Herat
-                    </div>
+                  <div className="flex justify-between">
+                    <span className="text-outline">Bank:</span>
+                    <span className="font-bold text-primary">Civic Trust Global NY</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-outline">Swift / BIC:</span>
+                    <span className="font-bold text-primary">CIVCUS33XXX</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-outline">Routing:</span>
+                    <span className="font-bold text-primary">021000089</span>
                   </div>
                 </div>
 
-                <div className="p-6 sm:p-7 flex flex-col gap-4">
-                  <div className="flex gap-3 text-secondary">
-                    <span className="material-symbols-outlined text-3xl opacity-60">format_quote</span>
-                    <blockquote className="font-headline-sm text-headline-sm text-on-surface font-normal italic leading-snug">
-                      “Because of ANWN supporters, our clandestine digital classrooms continued when
-                      darkness fell. I now mentor forty younger girls who refuse to forget their voice.”
-                    </blockquote>
-                  </div>
-
-                  <p className="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">
-                    Despite national restrictions on formal secondary and tertiary schools, community
-                    networks sustain decentralized learning pods equipped with offline servers and peer
-                    tutors. Your contribution covers data security, safe transit subsidies, and learning
-                    materials.
-                  </p>
-
-                  {/* Progress / Cohort tracker mini-bar */}
-                  <div className="bg-surface-container-low rounded-lg p-3.5 space-y-2 border border-muted-border">
-                    <div className="flex items-center justify-between font-label-sm text-label-sm">
-                      <span className="text-on-surface font-bold">Q2 Herat Learning Cohort</span>
-                      <span className="text-teal-accent font-bold">84% Funded</span>
-                    </div>
-                    <div className="w-full h-2 rounded-full bg-surface-container-high overflow-hidden">
-                      <div
-                        className="h-full bg-gradient-to-r from-teal-accent to-secondary rounded-full"
-                        style={{ width: '84%' }}
-                      />
-                    </div>
-                    <div className="flex items-center justify-between font-body-sm text-body-sm text-outline">
-                      <span>$25,200 raised</span>
-                      <span>Goal: $30,000</span>
-                    </div>
-                  </div>
+                <div className="text-[11px] text-outline flex items-center gap-1.5">
+                  <span className="material-symbols-outlined text-teal-accent text-sm">verified</span>
+                  <span>100% of wire transfers reach verified community pods.</span>
                 </div>
               </div>
 
-              {/* Quick Trust Card: Direct Grassroots Transfer Guarantee */}
-              <div className="bg-surface-container rounded-xl p-6 flex items-start gap-4 border border-muted-border">
-                <div className="w-12 h-12 rounded-xl bg-primary-container text-surface flex items-center justify-center shrink-0 shadow-sm">
-                  <span className="material-symbols-outlined text-mint-soft text-2xl">account_balance</span>
-                </div>
-                <div>
-                  <h2 className="font-headline-sm text-headline-sm text-primary mb-1 font-bold">
-                    Direct Grassroots Transfer Guarantee
-                  </h2>
-                  <p className="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">
-                    Over 92% of funds flow directly through verified, vetted grassroots mutual aid
-                    circuits, safe-houses, and local women collectives with complete quarterly ledger
-                    reconciliations.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Impact Statistics Ribbon (Full Bleed, High Contrast Royal Purple Band) */}
-      <section className="w-full bg-primary-container text-on-primary py-12 relative overflow-hidden">
-        <div className="max-w-7xl mx-auto px-6 lg:px-12 relative z-10">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-6 text-center">
-            {/* Stat 1 */}
-            <div className="flex flex-col items-center text-center p-3">
-              <div className="w-10 h-10 rounded-full bg-primary/60 flex items-center justify-center mb-2 text-mint-soft">
-                <span className="material-symbols-outlined text-xl">map</span>
-              </div>
-              <span className="font-stat-counter text-stat-counter text-surface font-bold tracking-tight">
-                34 / 34
-              </span>
-              <span className="font-label-sm text-label-sm text-mint-soft mt-1 tracking-wider uppercase font-semibold">
-                Provinces Reached
-              </span>
-            </div>
-
-            {/* Stat 2 */}
-            <div className="flex flex-col items-center text-center p-3">
-              <div className="w-10 h-10 rounded-full bg-primary/60 flex items-center justify-center mb-2 text-mint-soft">
-                <span className="material-symbols-outlined text-xl">school</span>
-              </div>
-              <span className="font-stat-counter text-stat-counter text-surface font-bold tracking-tight">
-                12,400+
-              </span>
-              <span className="font-label-sm text-label-sm text-mint-soft mt-1 tracking-wider uppercase font-semibold">
-                Girls in Active Learning
-              </span>
-            </div>
-
-            {/* Stat 3 */}
-            <div className="flex flex-col items-center text-center p-3">
-              <div className="w-10 h-10 rounded-full bg-primary/60 flex items-center justify-center mb-2 text-mint-soft">
-                <span className="material-symbols-outlined text-xl">volunteer_activism</span>
-              </div>
-              <span className="font-stat-counter text-stat-counter text-surface font-bold tracking-tight">
-                92.4%
-              </span>
-              <span className="font-label-sm text-label-sm text-mint-soft mt-1 tracking-wider uppercase font-semibold">
-                Direct Aid Allocation
-              </span>
-            </div>
-
-            {/* Stat 4 */}
-            <div className="flex flex-col items-center text-center p-3">
-              <div className="w-10 h-10 rounded-full bg-primary/60 flex items-center justify-center mb-2 text-mint-soft">
-                <span className="material-symbols-outlined text-xl">diversity_1</span>
-              </div>
-              <span className="font-stat-counter text-stat-counter text-surface font-bold tracking-tight">
-                450+
-              </span>
-              <span className="font-label-sm text-label-sm text-mint-soft mt-1 tracking-wider uppercase font-semibold">
-                Community Advocates
-              </span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Secondary Pathways to Support (3 Bento Cards) */}
-      <section className="max-w-7xl mx-auto px-6 lg:px-12 py-16 lg:py-20 w-full">
-        <div className="text-center max-w-2xl mx-auto mb-12">
-          <span className="font-label-sm text-label-sm text-secondary tracking-widest uppercase font-semibold">
-            Diverse Solidarities
-          </span>
-          <h2 className="font-headline-lg text-headline-lg text-primary mt-2 font-bold">
-            More Ways to Stand With Us
-          </h2>
-          <p className="font-body-md text-body-md text-on-surface-variant mt-2">
-            Financial capital is one pillar; human collaboration, institutional partnership, and amplified
-            advocacy are equally transformative.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8">
-          {/* Card 1: Volunteer */}
-          <div className="bg-surface-crisp rounded-xl shadow-[0_4px_20px_-2px_rgba(60,21,123,0.06)] p-8 flex flex-col justify-between hover:shadow-[0_10px_28px_-4px_rgba(60,21,123,0.12)] transition-all border border-muted-border">
-            <div>
-              <div className="w-12 h-12 rounded-xl bg-secondary-fixed text-primary flex items-center justify-center mb-6">
-                <span className="material-symbols-outlined text-2xl text-secondary">handshake</span>
-              </div>
-              <h3 className="font-headline-sm text-headline-sm text-primary mb-3 font-bold">
-                Become a Volunteer
-              </h3>
-              <p className="font-body-sm text-body-sm text-on-surface-variant leading-relaxed mb-6">
-                Offer your specialized skills in online mentoring, English language tutoring, digital
-                security instruction, or Dari/Pashto translation services.
-              </p>
-            </div>
-            <div>
-              <button
-                onClick={() => onOpenVolunteer()}
-                className="inline-flex items-center gap-1.5 font-label-md text-label-md text-secondary hover:text-primary transition-colors cursor-pointer font-bold"
-                type="button"
-              >
-                <span>Apply to Volunteer</span>
-                <span className="material-symbols-outlined text-[18px]">arrow_forward</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Card 2: Corporate Partnership */}
-          <div className="bg-surface-crisp rounded-xl shadow-[0_4px_20px_-2px_rgba(60,21,123,0.06)] p-8 flex flex-col justify-between hover:shadow-[0_10px_28px_-4px_rgba(60,21,123,0.12)] transition-all border border-muted-border">
-            <div>
-              <div className="w-12 h-12 rounded-xl bg-tertiary-fixed text-tertiary flex items-center justify-center mb-6">
-                <span className="material-symbols-outlined text-2xl text-teal-accent">corporate_fare</span>
-              </div>
-              <h3 className="font-headline-sm text-headline-sm text-primary mb-3 font-bold">
-                Corporate Partnership
-              </h3>
-              <p className="font-body-sm text-body-sm text-on-surface-variant leading-relaxed mb-6">
-                Sponsor entire regional community centers, match employee solidarity giving, donate
-                enterprise cloud licenses, or supply hardware cohorts safely.
-              </p>
-            </div>
-            <div>
-              <button
-                onClick={() => onOpenPartner()}
-                className="inline-flex items-center gap-1.5 font-label-md text-label-md text-teal-accent hover:text-tertiary-container transition-colors cursor-pointer font-bold"
-                type="button"
-              >
-                <span>Institutional Dialogue</span>
-                <span className="material-symbols-outlined text-[18px]">arrow_forward</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Card 3: Spread the Word */}
-          <div className="bg-surface-crisp rounded-xl shadow-[0_4px_20px_-2px_rgba(60,21,123,0.06)] p-8 flex flex-col justify-between hover:shadow-[0_10px_28px_-4px_rgba(60,21,123,0.12)] transition-all border border-muted-border">
-            <div>
-              <div className="w-12 h-12 rounded-xl bg-surface-container-high text-primary flex items-center justify-center mb-6">
-                <span className="material-symbols-outlined text-2xl text-primary">campaign</span>
-              </div>
-              <h3 className="font-headline-sm text-headline-sm text-primary mb-3 font-bold">
-                Spread the Word
-              </h3>
-              <p className="font-body-sm text-body-sm text-on-surface-variant leading-relaxed mb-6">
-                Download our verified field advocacy toolkits, host a community film or discussion salon,
-                and share authentic Afghan women voices across your networks.
-              </p>
-            </div>
-            <div>
-              <button
-                onClick={() => onOpenDocument('campaign-kit')}
-                className="inline-flex items-center gap-1.5 font-label-md text-label-md text-secondary hover:text-primary transition-colors cursor-pointer font-bold"
-                type="button"
-              >
-                <span>Access Campaign Kit</span>
-                <span className="material-symbols-outlined text-[18px]">download</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Hawala & Transparent Auditing Guarantee Banner */}
-      <section className="w-full bg-surface-container-low py-12 border-t border-muted-border">
-        <div className="max-w-7xl mx-auto px-6 lg:px-12">
-          <div className="bg-surface-crisp rounded-2xl p-8 lg:p-10 shadow-sm flex flex-col lg:flex-row items-center justify-between gap-8 border border-muted-border">
-            <div className="flex items-start gap-5">
-              <div className="w-14 h-14 rounded-2xl bg-secondary-fixed text-primary flex items-center justify-center shrink-0">
-                <span className="material-symbols-outlined text-3xl text-secondary">verified</span>
-              </div>
-              <div>
-                <h3 className="font-headline-sm text-headline-sm text-primary font-bold">
-                  Independent Fiscal Transparency & Auditing
-                </h3>
-                <p className="font-body-md text-body-md text-on-surface-variant mt-1.5 max-w-2xl leading-relaxed">
-                  We operate through zero-leakage, dual-custody verification. Annual independent external
-                  audit dossiers and itemized provincial ledger statements are accessible to verified
-                  institutional donors upon request.
+              {/* Tax Exemption Box */}
+              <div className="p-5 rounded-3xl bg-secondary-fixed/20 border border-secondary-fixed/40 text-xs text-primary space-y-2">
+                <h4 className="font-bold flex items-center gap-1.5">
+                  <span className="material-symbols-outlined text-secondary text-base">receipt_long</span>
+                  <span>Tax Exemption & Formal Receipts</span>
+                </h4>
+                <p className="text-slate-text/80 leading-relaxed">
+                  Donors in the US and Europe receive official deductibility acknowledgment letters for IRS and European tax filings within 3 business days of wire confirmation.
                 </p>
               </div>
             </div>
-            <div className="shrink-0 flex items-center gap-3 w-full lg:w-auto">
-              <button
-                onClick={() => onOpenDocument('audit-2023')}
-                className="w-full lg:w-auto px-6 py-3 rounded-lg bg-surface-container hover:bg-surface-container-high text-primary font-label-md text-label-md transition-colors flex items-center justify-center gap-2 cursor-pointer font-semibold border border-muted-border"
-                type="button"
-              >
-                <span className="material-symbols-outlined text-[18px]">description</span>
-                <span>2023 Financial Audit</span>
-              </button>
-            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
+
+      {/* Tab 2: Volunteer Application */}
+      {activeTab === 'volunteer' && (
+        <section className="max-w-3xl mx-auto px-4 sm:px-6 pt-10">
+          <div className="bg-surface-crisp rounded-3xl border border-muted-border p-6 sm:p-10 shadow-sm space-y-6">
+            <div className="text-center space-y-2">
+              <span className="text-xs uppercase tracking-widest text-secondary font-bold">
+                Join the Sovereign Volunteer Squad
+              </span>
+              <h2 className="font-headline-lg text-2xl font-bold text-primary">
+                Lend Your Expertise to Afghan Women
+              </h2>
+              <p className="text-xs sm:text-sm text-on-surface-variant max-w-lg mx-auto">
+                We are actively looking for remote mentors, STEM educators, legal translation reviewers, and digital security advisors.
+              </p>
+            </div>
+
+            {volSubmitted ? (
+              <div className="py-8 text-center space-y-3">
+                <div className="w-12 h-12 rounded-full bg-teal-accent/20 text-teal-accent flex items-center justify-center mx-auto">
+                  <span className="material-symbols-outlined text-3xl">verified</span>
+                </div>
+                <h3 className="font-headline-sm text-lg font-bold text-primary">
+                  Application Received with Gratitude
+                </h3>
+                <p className="text-xs text-outline max-w-md mx-auto">
+                  Our volunteer coordination pod will connect with you via secure email within 5 business days.
+                </p>
+              </div>
+            ) : (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  setVolSubmitted(true);
+                  showToast('Volunteer application submitted!', 'success', 'person_add');
+                }}
+                className="space-y-4"
+              >
+                <div>
+                  <label className="block text-xs font-semibold text-primary mb-1">Your Full Name *</label>
+                  <input
+                    type="text"
+                    required
+                    value={volName}
+                    onChange={(e) => setVolName(e.target.value)}
+                    placeholder="Dr. Sima Hakimi"
+                    className="w-full px-4 py-2.5 rounded-xl border border-muted-border bg-surface-container text-xs text-primary focus:outline-none focus:ring-2 focus:ring-secondary/40"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-primary mb-1">Email Address *</label>
+                  <input
+                    type="email"
+                    required
+                    value={volEmail}
+                    onChange={(e) => setVolEmail(e.target.value)}
+                    placeholder="sima@university.edu"
+                    className="w-full px-4 py-2.5 rounded-xl border border-muted-border bg-surface-container text-xs text-primary focus:outline-none focus:ring-2 focus:ring-secondary/40"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-primary mb-1">Core Skill Offering *</label>
+                  <select
+                    value={volSkills}
+                    onChange={(e) => setVolSkills(e.target.value)}
+                    className="w-full px-4 py-2.5 rounded-xl border border-muted-border bg-surface-container text-xs text-primary focus:outline-none focus:ring-2 focus:ring-secondary/40"
+                  >
+                    <option>Curriculum & Digital Mentorship</option>
+                    <option>Human Rights Legal Translation (Dari/Pashto to EN)</option>
+                    <option>Cybersecurity & Safe Comms Advisory</option>
+                    <option>Diaspora Retail & Fair-Trade Logistics</option>
+                    <option>Trauma-Informed Psychosocial Counseling</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-primary mb-1">Time Availability *</label>
+                  <select
+                    value={volAvailability}
+                    onChange={(e) => setVolAvailability(e.target.value)}
+                    className="w-full px-4 py-2.5 rounded-xl border border-muted-border bg-surface-container text-xs text-primary focus:outline-none focus:ring-2 focus:ring-secondary/40"
+                  >
+                    <option>1–2 hours / week</option>
+                    <option>2–4 hours / week</option>
+                    <option>5+ hours / week (Cohort Mentor)</option>
+                    <option>Project-based advisory</option>
+                  </select>
+                </div>
+                <div className="pt-2 text-center">
+                  <button
+                    type="submit"
+                    className="px-8 py-3 rounded-full bg-primary hover:bg-secondary text-white font-bold text-xs shadow-md transition-colors cursor-pointer inline-flex items-center gap-1.5"
+                  >
+                    <span className="material-symbols-outlined text-base">send</span>
+                    <span>Submit Volunteer Expression of Interest</span>
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* Tab 3: Institutional Membership */}
+      {activeTab === 'membership' && (
+        <section className="max-w-3xl mx-auto px-4 sm:px-6 pt-10">
+          <div className="bg-surface-crisp rounded-3xl border border-muted-border p-6 sm:p-10 shadow-sm space-y-6">
+            <div className="text-center space-y-2">
+              <span className="text-xs uppercase tracking-widest text-teal-accent font-bold">
+                Institutional Partnership & Grants
+              </span>
+              <h2 className="font-headline-lg text-2xl font-bold text-primary">
+                Become an Institutional Strategic Ally
+              </h2>
+              <p className="text-xs sm:text-sm text-on-surface-variant max-w-lg mx-auto">
+                Universities, humanitarian foundations, and diaspora networks can enter into programmatic consortia with ANWN.
+              </p>
+            </div>
+
+            {memSubmitted ? (
+              <div className="py-8 text-center space-y-3">
+                <div className="w-12 h-12 rounded-full bg-teal-accent/20 text-teal-accent flex items-center justify-center mx-auto">
+                  <span className="material-symbols-outlined text-3xl">handshake</span>
+                </div>
+                <h3 className="font-headline-sm text-lg font-bold text-primary">
+                  Partnership Dossier Initiated
+                </h3>
+                <p className="text-xs text-outline max-w-md mx-auto">
+                  Our Executive Director and Governance Steering Council will review your proposal and schedule a secure introductory briefing.
+                </p>
+              </div>
+            ) : (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  setMemSubmitted(true);
+                  showToast('Institutional inquiry registered!', 'success', 'handshake');
+                }}
+                className="space-y-4"
+              >
+                <div>
+                  <label className="block text-xs font-semibold text-primary mb-1">Organization / Foundation Name *</label>
+                  <input
+                    type="text"
+                    required
+                    value={memOrg}
+                    onChange={(e) => setMemOrg(e.target.value)}
+                    placeholder="Global Human Rights Institute"
+                    className="w-full px-4 py-2.5 rounded-xl border border-muted-border bg-surface-container text-xs text-primary focus:outline-none focus:ring-2 focus:ring-secondary/40"
+                  />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-primary mb-1">Lead Contact Person *</label>
+                    <input
+                      type="text"
+                      required
+                      value={memName}
+                      onChange={(e) => setMemName(e.target.value)}
+                      placeholder="Sarah Jenkins"
+                      className="w-full px-4 py-2.5 rounded-xl border border-muted-border bg-surface-container text-xs text-primary focus:outline-none focus:ring-2 focus:ring-secondary/40"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-primary mb-1">Official Email *</label>
+                    <input
+                      type="email"
+                      required
+                      value={memEmail}
+                      onChange={(e) => setMemEmail(e.target.value)}
+                      placeholder="s.jenkins@ghri.org"
+                      className="w-full px-4 py-2.5 rounded-xl border border-muted-border bg-surface-container text-xs text-primary focus:outline-none focus:ring-2 focus:ring-secondary/40"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-primary mb-1">Alliance Category *</label>
+                  <select
+                    value={memType}
+                    onChange={(e) => setMemType(e.target.value)}
+                    className="w-full px-4 py-2.5 rounded-xl border border-muted-border bg-surface-container text-xs text-primary focus:outline-none focus:ring-2 focus:ring-secondary/40"
+                  >
+                    <option>Academic & Research Institution</option>
+                    <option>International Humanitarian Donor</option>
+                    <option>Diaspora Professional Association</option>
+                    <option>Bilateral Aid Agency</option>
+                  </select>
+                </div>
+                <div className="pt-2 text-center">
+                  <button
+                    type="submit"
+                    className="px-8 py-3 rounded-full bg-teal-accent hover:bg-mint-soft text-white font-bold text-xs shadow-md transition-colors cursor-pointer inline-flex items-center gap-1.5"
+                  >
+                    <span className="material-symbols-outlined text-base">send</span>
+                    <span>Submit Alliance Proposal</span>
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* 501(c)(3) Printable Pledge Slip Modal */}
+      <PledgeCertificateModal
+        isOpen={Boolean(certificateData)}
+        onClose={() => setCertificateData(null)}
+        pledgeDetails={certificateData}
+      />
     </div>
   );
 }
