@@ -95,6 +95,21 @@ export default function DocumentModal({ docType, onClose }: DocumentModalProps) 
         'Right to Erasure: Any individual or cooperative engaged in our programs may request immediate cryptographic shredding of their project logs at any time.',
       ],
     },
+    'security-privacy-overview': {
+      title: 'ANWN Security & Privacy Overview — Donor Due-Diligence Disclosure',
+      category: 'Trust & Digital Security',
+      date: 'Donor Disclosure • Revised 2024',
+      author: 'ANWN Technical & Legal Oversight Group',
+      pages: '6 Sections • Auditor-Reviewed',
+      content: [
+        'Purpose & Scope: This disclosure assures prospective international donors how ANWN protects participant identities, contact records, and web infrastructure. Beneficiary identity stores are segregated from the public website and donor systems; reporting uses aggregated, anonymized counts with source and year.',
+        'Transport & Storage Encryption: All web, pledge, and intake traffic runs over TLS 1.2+ (HTTPS). Stored records are encrypted at rest (AES-256) on servers located outside high-risk jurisdictions. Images are re-encoded on upload with EXIF/GPS metadata stripped.',
+        'Role-Based Access Controls: Least-privilege access — only named case handlers see identifiable records. Dual-custody ledgers and multi-signature escrow govern every disbursement, so no single actor can move funds or export contacts. Pledge and wire data is handled under 501(c)(3) fiscal-sponsor escrow with OFAC humanitarian screening.',
+        'Identity Protection by Design: Pseudonyms by default, province-level location only, no biometrics or tracking cookies, and zero-profiling analytics. Faces and landmarks are anonymized unless explicit consent covers identification; every story passes two-person review before publication.',
+        'Minimization & Right to Erasure: We collect only the minimum operational data needed for aid and learning. Any participant or cooperative may request immediate cryptographic shredding of their logs, and consent withdrawal triggers takedown within 24 hours.',
+        'Hardened Web Infrastructure: Hardened security headers, segregated pledge vs. beneficiary systems, low-bandwidth 2G-friendly pages, and an independent annual audit (89.2% direct program capital, FY 2023–24). Full signed PDF available for due-diligence files via Resources.',
+      ],
+    },
     accessibility: {
       title: 'ANWN Digital Accessibility & Linguistic Inclusivity Standards',
       category: 'Accessibility Policy',

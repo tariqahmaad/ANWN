@@ -1,5 +1,48 @@
 import type {Metadata} from 'next';
+import { Montserrat, Playfair_Display, Noto_Sans_Arabic } from 'next/font/google';
+import localFont from 'next/font/local';
 import './globals.css';
+
+// Self-hosted text faces (ADR-006 / docs/05 §2). next/font downloads these at
+// build time and serves them from `/_next/static` — no runtime request to
+// Google Fonts, no DNS/TLS round-trips on 2G, no third-party cookie surface.
+// Weights/styles mirror exactly what the tree uses (400–700 + italics).
+const montserrat = Montserrat({
+  weight: ['400', '500', '600', '700'],
+  style: ['normal', 'italic'],
+  subsets: ['latin'],
+  display: 'swap',
+  variable: '--font-montserrat',
+});
+
+const playfair = Playfair_Display({
+  weight: ['500', '600', '700'],
+  style: ['normal', 'italic'],
+  subsets: ['latin'],
+  display: 'swap',
+  variable: '--font-playfair',
+});
+
+const notoArabic = Noto_Sans_Arabic({
+  weight: ['400', '600', '700'],
+  subsets: ['arabic', 'latin'],
+  display: 'swap',
+  variable: '--font-arabic',
+});
+
+// Self-hosted icon face. Same variable file Google serves today (opsz/wght/
+// FILL/GRAD), vendored into `public/fonts` so it loads same-origin and is
+// preloaded — this is what eliminates the ligature-word FOUT ("diversity_3",
+// "favorite", …) that broke the navbar layout. `display: 'block'` keeps the
+// icon slots blank rather than painting words while the file loads; the
+// `.material-symbols-outlined` clip in globals.css is the second layer.
+const materialSymbols = localFont({
+  src: '../public/fonts/material-symbols-outlined.woff2',
+  weight: '100 700',
+  style: 'normal',
+  display: 'block',
+  variable: '--font-symbols',
+});
 
 export const metadata: Metadata = {
   title: "Afghanistan National Women's Network (ANWN)",
@@ -21,19 +64,10 @@ export const metadata: Metadata = {
 
 export default function RootLayout({children}: {children: React.ReactNode}) {
   return (
-    <html lang="en">
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,300..900;1,300..900&family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=Noto+Sans+Arabic:wght@400;600;700&display=swap"
-          rel="stylesheet"
-        />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap"
-          rel="stylesheet"
-        />
-      </head>
+    <html
+      lang="en"
+      className={`${montserrat.variable} ${playfair.variable} ${notoArabic.variable} ${materialSymbols.variable}`}
+    >
       <body suppressHydrationWarning className="bg-background font-body-md text-on-surface antialiased">
         {children}
       </body>

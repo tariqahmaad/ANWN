@@ -4,6 +4,9 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { PROGRAMS_DATA, LIVELIHOOD_MODELS, Program, LivelihoodModel } from '@/lib/data';
 import { useToast } from '@/components/Toast';
+import HybridDeliverySection from '@/components/sections/HybridDeliverySection';
+import ReachExplorerSection from '@/components/sections/ReachExplorerSection';
+import DonorValueSection from '@/components/sections/DonorValueSection';
 
 interface ProgramsViewProps {
   onNavigate: (path: string) => void;
@@ -167,6 +170,15 @@ export default function ProgramsView({
           </div>
         </div>
       </section>
+
+      {/* DIRECTIVE 01 — HYBRID DELIVERY OPERATIONAL MODEL (bifurcated routing) */}
+      <HybridDeliverySection
+        onNavigate={onNavigate}
+        onSelectProgram={onSelectProgram}
+      />
+
+      {/* 34-PROVINCE REGIONAL REACH EXPLORER (moved from homepage) */}
+      <ReachExplorerSection onNavigate={onNavigate} />
 
       {/* Program Mode Toggle Bar */}
       <section className="bg-surface-crisp border-b border-muted-border py-3 sticky top-[120px] z-30 shadow-sm">
@@ -667,6 +679,9 @@ export default function ProgramsView({
           </div>
         )}
       </div>
+
+      {/* DIRECTIVE 04 — DONOR VALUE TIERS (consistent sponsorship ladder) */}
+      <DonorValueSection variant="tiers" onNavigate={onNavigate} />
     </div>
   );
 }

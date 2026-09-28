@@ -14,7 +14,6 @@ import GalleryView from '@/components/views/GalleryView';
 import ContactView from '@/components/views/ContactView';
 import StoriesView from '@/components/views/StoriesView';
 import PartnersView from '@/components/views/PartnersView';
-import AdminView from '@/components/views/AdminView';
 
 import ProgramDetailModal from '@/components/modals/ProgramDetailModal';
 import LeaderDetailModal from '@/components/modals/LeaderDetailModal';
@@ -105,6 +104,7 @@ export default function App() {
             >
               {currentPath === 'home' && (
                 <HomeView
+                  lang={lang}
                   onNavigate={setCurrentPath}
                   onSelectProgram={handleProgramSelectById}
                   onSelectNews={() => setDocumentModalType('un-submission')}
@@ -115,6 +115,7 @@ export default function App() {
 
               {currentPath === 'about-us' && (
                 <AboutView
+                  lang={lang}
                   onNavigate={setCurrentPath}
                   onSelectLeader={setSelectedLeader}
                   onOpenDocument={setDocumentModalType}
@@ -175,10 +176,6 @@ export default function App() {
 
               {currentPath === 'contact' && (
                 <ContactView onNavigate={setCurrentPath} />
-              )}
-
-              {currentPath === 'admin' && (
-                <AdminView onNavigate={setCurrentPath} />
               )}
             </motion.div>
           </AnimatePresence>

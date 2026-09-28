@@ -135,13 +135,6 @@ export default function Footer({ onNavigate, onOpenDocument }: FooterProps) {
               >
                 Governing Council
               </button>
-              <button
-                onClick={() => onNavigate('admin')}
-                className="text-left hover:text-mint-soft transition-colors cursor-pointer font-mono text-[11px] text-surface-variant/70"
-                type="button"
-              >
-                Admin CMS Portal
-              </button>
             </div>
           </div>
 
@@ -194,6 +187,13 @@ export default function Footer({ onNavigate, onOpenDocument }: FooterProps) {
             © 2024 Afghanistan National Women&apos;s Network (ANWN). All civic rights reserved.
           </div>
           <div className="flex items-center gap-6">
+            <button
+              onClick={() => onOpenDocument('security-privacy-overview')}
+              className="hover:text-surface transition-colors cursor-pointer font-semibold text-mint-soft"
+              type="button"
+            >
+              Security & Privacy Overview
+            </button>
             <button
               onClick={() => onOpenDocument('secure-reporting')}
               className="hover:text-surface transition-colors cursor-pointer"

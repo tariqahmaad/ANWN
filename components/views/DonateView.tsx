@@ -5,6 +5,8 @@ import { motion, AnimatePresence } from 'motion/react';
 import { LIVELIHOOD_MODELS } from '@/lib/data';
 import PledgeCertificateModal from '@/components/modals/PledgeCertificateModal';
 import { useToast } from '@/components/Toast';
+import DonorValueSection from '@/components/sections/DonorValueSection';
+import SecurityPrivacySection from '@/components/sections/SecurityPrivacySection';
 
 interface DonateViewProps {
   onNavigate: (path: string) => void;
@@ -218,6 +220,12 @@ export default function DonateView({
           </div>
         </div>
       </section>
+
+      {/* DIRECTIVE 04 — IMPACT + ALLOCATION + TIERS (donor decision context first) */}
+      <DonorValueSection onNavigate={onNavigate} onOpenPartner={onOpenPartner} />
+
+      {/* DIRECTIVE 03 — SECURITY & PRIVACY OVERVIEW (pledge with confidence) */}
+      <SecurityPrivacySection onOpenDocument={onOpenDocument} />
 
       {/* Tab Switcher */}
       <section className="bg-surface-crisp border-b border-muted-border py-3 sticky top-[120px] z-30 shadow-sm">

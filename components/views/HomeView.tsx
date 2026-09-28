@@ -1,11 +1,13 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import { motion } from 'motion/react';
 import { NEWS_STORIES, NewsItem } from '@/lib/data';
 import { useToast } from '@/components/Toast';
+import OurGoalSection from '@/components/sections/OurGoalSection';
 
 interface HomeViewProps {
+  lang: 'en' | 'fa' | 'ps';
   onNavigate: (path: string) => void;
   onSelectProgram: (programId: string) => void;
   onSelectNews: (news: NewsItem) => void;
@@ -13,101 +15,17 @@ interface HomeViewProps {
   onOpenPartner: () => void;
 }
 
-interface RegionalZone {
-  id: string;
-  name: string;
-  nameDari: string;
-  provinces: string[];
-  coordinators: number;
-  learningPods: number;
-  activeCohorts: number;
-  priorityFocus: string;
-  keyChallenge: string;
-}
-
-const REGIONAL_ZONES: RegionalZone[] = [
-  {
-    id: 'central',
-    name: 'Central & Capital Zone',
-    nameDari: 'حوزه مرکزی و کابل',
-    provinces: ['Kabul', 'Parwan', 'Kapisa', 'Panjshir', 'Wardak', 'Logar'],
-    coordinators: 28,
-    learningPods: 84,
-    activeCohorts: 42,
-    priorityFocus: 'Civil Rights Fellowship, Digital Scribe BPO, Legal Advocacy Monitoring',
-    keyChallenge: 'Surveillance evasion, cellular jamming, physical shura restrictions',
-  },
-  {
-    id: 'northern',
-    name: 'Northern Agricultural & Silk Corridors',
-    nameDari: 'حوزه شمال و شاهراه ابریشم',
-    provinces: ['Balkh', 'Kunduz', 'Samangan', 'Jawzjan', 'Faryab', 'Sar-e Pol', 'Baghlan', 'Takhar', 'Badakhshan'],
-    coordinators: 34,
-    learningPods: 96,
-    activeCohorts: 58,
-    priorityFocus: 'Carpet & Silk Guilds (M6), Beekeeping Agritech (M8), Offline Raspberry Pi Mesh',
-    keyChallenge: 'Severe winter passes, high solar battery logistics requirements',
-  },
-  {
-    id: 'western',
-    name: 'Western Artisan & Border Hubs',
-    nameDari: 'حوزه غرب و هرات',
-    provinces: ['Herat', 'Farah', 'Badghis', 'Ghor', 'Nimruz'],
-    coordinators: 22,
-    learningPods: 65,
-    activeCohorts: 36,
-    priorityFocus: 'Saffron & Spice Packaging (M3), Traditional Embroidery (M1), Cross-Border Export',
-    keyChallenge: 'Border checkpoint confiscations, banking liquidity constraints',
-  },
-  {
-    id: 'southern',
-    name: 'Southern & Southwestern Valleys',
-    nameDari: 'حوزه جنوب و حوزه هلمند',
-    provinces: ['Kandahar', 'Helmand', 'Urozgan', 'Zabul', 'Ghazni', 'Paktika'],
-    coordinators: 19,
-    learningPods: 45,
-    activeCohorts: 24,
-    priorityFocus: 'Home-Based Kitchen Gardening (M8), Maternal Health Clinics, Discrete Peer Study',
-    keyChallenge: 'Highest security containment; strict reliance on offline and verbal shuras',
-  },
-  {
-    id: 'eastern',
-    name: 'Eastern & Central Highlands',
-    nameDari: 'حوزه شرق و مناطق مرکزی (بامیان و دایکندی)',
-    provinces: ['Nangarhar', 'Laghman', 'Kunar', 'Nuristan', 'Khost', 'Paktia', 'Bamyan', 'Daykundi'],
-    coordinators: 25,
-    learningPods: 72,
-    activeCohorts: 39,
-    priorityFocus: 'High-Altitude Greenhouse Crops (M8), Solar Honey Extraction, Community Podcasts',
-    keyChallenge: 'Topographical isolation, radio frequency blackouts in mountain gorges',
-  },
-];
-
-const BENEFICIARY_QUOTES = [
-  {
-    quote: "When schools closed, my world went completely dark. ANWN's discreet offline digital kit gave me my dignity back. I completed my programming certification and now earn enough through remote scribing to feed my mother and four sisters.",
-    author: 'Fatima',
-    province: 'Herat',
-    program: '4-Level Digital Literacy Ladder',
-    year: '2024',
-  },
-  {
-    quote: 'We organized 14 women in our village into an artisanal wool and natural dye guild. We do not ask for charity; we create heirloom tapestries that prove Afghan women are the cultural spine of this nation.',
-    author: 'Zarifa',
-    province: 'Balkh',
-    program: 'Heritage Carpet & Textile Guild (M6)',
-    year: '2024',
-  },
-  {
-    quote: 'Our solar crop dryer allowed 20 farm households in our valley to preserve our apricot harvest without spoilage. For the first time in three years, our daughters have books and our elders have medicine.',
-    author: 'Parisa',
-    province: 'Bamyan',
-    program: 'Rural Agricultural Micro-Enterprise (M8)',
-    year: '2024',
-  },
-];
+const FEATURED_QUOTE = {
+  quote:
+    "When schools closed, my world went completely dark. ANWN's discreet offline digital kit gave me my dignity back. I completed my programming certification and now earn enough through remote scribing to feed my mother and four sisters.",
+  author: 'Fatima',
+  province: 'Herat',
+  program: '4-Level Digital Literacy Ladder',
+  year: '2024',
+};
 
 export default function HomeView({
+  lang,
   onNavigate,
   onSelectProgram,
   onSelectNews,
@@ -115,23 +33,40 @@ export default function HomeView({
   onOpenPartner,
 }: HomeViewProps) {
   const { showToast } = useToast();
-  const [selectedZone, setSelectedZone] = useState<RegionalZone>(REGIONAL_ZONES[0]);
-  const [quoteIndex, setQuoteIndex] = useState(0);
-
-  const handleNextQuote = () => {
-    setQuoteIndex((prev) => (prev + 1) % BENEFICIARY_QUOTES.length);
-  };
-
-  const handlePrevQuote = () => {
-    setQuoteIndex((prev) => (prev - 1 + BENEFICIARY_QUOTES.length) % BENEFICIARY_QUOTES.length);
-  };
-
-  const currentQuote = BENEFICIARY_QUOTES[quoteIndex];
 
   const handleCopyQuote = () => {
-    navigator.clipboard?.writeText(`"${currentQuote.quote}" — ${currentQuote.author}, Afghanistan National Women's Network`);
+    navigator.clipboard?.writeText(`"${FEATURED_QUOTE.quote}" — ${FEATURED_QUOTE.author}, Afghanistan National Women's Network`);
     showToast('Quote copied to clipboard!', 'success', 'format_quote');
   };
+
+  const latestDispatch = NEWS_STORIES[0];
+
+  const exploreBridges = [
+    {
+      icon: 'flag',
+      title: 'Our Identity',
+      detail: 'Mission, vision, values and the journey since 2016.',
+      target: 'about-us',
+    },
+    {
+      icon: 'route',
+      title: 'Delivery & Reach',
+      detail: 'Hybrid online/offline training across all 34 provinces.',
+      target: 'programs',
+    },
+    {
+      icon: 'shield_lock',
+      title: 'Trust & Transparency',
+      detail: 'Security practices, audited allocation and donor tiers.',
+      target: 'donate',
+    },
+    {
+      icon: 'handshake',
+      title: 'Allies & Partners',
+      detail: 'Fiscal sponsors, humanitarian networks, diaspora tech.',
+      target: 'partners',
+    },
+  ];
 
   return (
     <div className="flex flex-col w-full">
@@ -346,7 +281,7 @@ export default function HomeView({
         </div>
 
         <div className="max-w-7xl mx-auto px-6 lg:px-12 relative z-10">
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-8 lg:gap-6 text-center">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-8 lg:gap-6 text-center">
             {/* Stat 1 */}
             <motion.div whileHover={{ scale: 1.05 }} className="flex flex-col items-center space-y-2 p-3">
               <div className="w-10 h-10 rounded-full bg-primary/60 flex items-center justify-center text-mint-soft mb-1">
@@ -395,24 +330,8 @@ export default function HomeView({
               </div>
             </motion.div>
 
-            {/* Stat 4 */}
-            <motion.div whileHover={{ scale: 1.05 }} className="flex flex-col items-center space-y-2 p-3">
-              <div className="w-10 h-10 rounded-full bg-primary/60 flex items-center justify-center text-mint-soft mb-1">
-                <span className="material-symbols-outlined text-[22px]">verified</span>
-              </div>
-              <div className="font-stat-counter text-stat-counter text-surface-crisp font-bold tracking-tight">
-                45+
-              </div>
-              <div className="font-label-sm text-label-sm text-mint-soft tracking-wider uppercase font-semibold">
-                Projects Completed
-              </div>
-              <div className="font-body-sm text-[12px] text-surface-container-high/70" dir="rtl">
-                پروژه‌های تطبیق شده
-              </div>
-            </motion.div>
-
             {/* Stat 5 */}
-            <motion.div whileHover={{ scale: 1.05 }} className="col-span-2 md:col-span-1 flex flex-col items-center space-y-2 p-3">
+            <motion.div whileHover={{ scale: 1.05 }} className="flex flex-col items-center space-y-2 p-3">
               <div className="w-10 h-10 rounded-full bg-primary/60 flex items-center justify-center text-mint-soft mb-1">
                 <span className="material-symbols-outlined text-[22px]">partner_exchange</span>
               </div>
@@ -430,199 +349,8 @@ export default function HomeView({
         </div>
       </section>
 
-      {/* STRATEGIC FOUNDATIONS: MISSION, VISION, & CORE VALUES */}
-      <section className="w-full py-20 lg:py-24 bg-background">
-        <div className="max-w-7xl mx-auto px-6 lg:px-12">
-          {/* Section Header */}
-          <div className="text-center max-w-3xl mx-auto mb-16 space-y-4">
-            <span className="font-label-sm text-label-sm uppercase tracking-widest text-secondary font-bold">
-              Our Core Identity
-            </span>
-            <h2 className="font-headline-lg text-headline-lg text-primary">
-              Rooted in Resilience, Committed to Dignity
-            </h2>
-            <p className="font-body-md text-on-surface-variant text-[15px] leading-relaxed">
-              We stand as a sovereign bridge connecting grassroots female leaders, grassroots educators, and
-              international advocacy forums to preserve civil space across Afghanistan.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            {/* Mission */}
-            <motion.div
-              whileHover={{ y: -6 }}
-              className="bg-surface-crisp rounded-3xl p-8 shadow-sm hover:shadow-xl transition-all border border-muted-border flex flex-col justify-between"
-            >
-              <div className="space-y-4">
-                <div className="w-12 h-12 rounded-2xl bg-secondary-fixed flex items-center justify-center text-primary">
-                  <span className="material-symbols-outlined text-2xl">flag</span>
-                </div>
-                <h3 className="font-headline-md text-headline-md text-primary font-bold">Our Mission</h3>
-                <p className="font-body-sm text-secondary font-semibold text-xs" dir="rtl">
-                  رسالت ما: دادخواهی، آموزش و همبستگی پایدار
-                </p>
-                <p className="font-body-md text-on-surface-variant text-[14px] leading-relaxed">
-                  To protect and amplify the agency of Afghan women through decentralized community learning,
-                  advocacy coalitions, and micro-livelihood ecosystems that survive institutional disruptions.
-                </p>
-              </div>
-              <div className="pt-6 border-t border-muted-border/60 mt-6 flex items-center text-xs text-outline font-semibold">
-                <span>Core Pillar 01 • Human Security</span>
-              </div>
-            </motion.div>
-
-            {/* Vision */}
-            <motion.div
-              whileHover={{ y: -6 }}
-              className="bg-surface-crisp rounded-3xl p-8 shadow-sm hover:shadow-xl transition-all border border-muted-border flex flex-col justify-between"
-            >
-              <div className="space-y-4">
-                <div className="w-12 h-12 rounded-2xl bg-primary-container text-mint-soft flex items-center justify-center">
-                  <span className="material-symbols-outlined text-2xl">visibility</span>
-                </div>
-                <h3 className="font-headline-md text-headline-md text-primary font-bold">Our Vision</h3>
-                <p className="font-body-sm text-secondary font-semibold text-xs" dir="rtl">
-                  دیدگاه ما: افغانستانی با برابری حقوق و استقلال زنان
-                </p>
-                <p className="font-body-md text-on-surface-variant text-[14px] leading-relaxed">
-                  An Afghanistan where every woman and girl exercises unimpeded educational freedom,
-                  economic independence, and equal voice in shaping national society and constitutional law.
-                </p>
-              </div>
-              <div className="pt-6 border-t border-muted-border/60 mt-6 flex items-center text-xs text-outline font-semibold">
-                <span>Core Pillar 02 • Generational Equity</span>
-              </div>
-            </motion.div>
-
-            {/* Values */}
-            <motion.div
-              whileHover={{ y: -6 }}
-              className="bg-surface-crisp rounded-3xl p-8 shadow-sm hover:shadow-xl transition-all border border-muted-border flex flex-col justify-between"
-            >
-              <div className="space-y-4">
-                <div className="w-12 h-12 rounded-2xl bg-tertiary-fixed-dim/40 text-tertiary-container flex items-center justify-center">
-                  <span className="material-symbols-outlined text-2xl">verified</span>
-                </div>
-                <h3 className="font-headline-md text-headline-md text-primary font-bold">Core Values</h3>
-                <p className="font-body-sm text-secondary font-semibold text-xs" dir="rtl">
-                  ارزش‌های بنیادین: شفافیت، استقلال، مصونیت و همدلی
-                </p>
-                <p className="font-body-md text-on-surface-variant text-[14px] leading-relaxed">
-                  Unyielding integrity, localized autonomy, protective confidentiality for beneficiaries, and
-                  uncompromising solidarity with women resisting erasure across every province.
-                </p>
-              </div>
-              <div className="pt-6 border-t border-muted-border/60 mt-6 flex items-center text-xs text-outline font-semibold">
-                <span>Core Pillar 03 • Sovereign Independence</span>
-              </div>
-            </motion.div>
-          </div>
-        </div>
-      </section>
-
-      {/* NEW INTERACTIVE FEATURE: 34-PROVINCE REGIONAL REACH EXPLORER */}
-      <section className="w-full py-16 bg-surface-container-low border-y border-muted-border">
-        <div className="max-w-7xl mx-auto px-6 lg:px-12">
-          <div className="text-center max-w-3xl mx-auto mb-10 space-y-3">
-            <span className="font-label-sm text-label-sm uppercase tracking-widest text-secondary font-bold">
-              Grassroots Reach Explorer
-            </span>
-            <h2 className="font-headline-lg text-2xl sm:text-3xl text-primary font-bold">
-              Autonomous Footprint Across All 34 Provinces
-            </h2>
-            <p className="font-body-md text-on-surface-variant text-[14px]">
-              Explore how ANWN deploys decentralized coordination, safe learning pods, and Track 2 livelihood networks across Afghanistan&apos;s geographic corridors.
-            </p>
-          </div>
-
-          {/* Regional Zone Selector Tabs */}
-          <div className="flex flex-wrap items-center justify-center gap-2 mb-8">
-            {REGIONAL_ZONES.map((zone) => (
-              <button
-                key={zone.id}
-                type="button"
-                onClick={() => setSelectedZone(zone)}
-                className={`px-4 py-2.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
-                  selectedZone.id === zone.id
-                    ? 'bg-primary text-white shadow-md'
-                    : 'bg-surface-crisp border border-muted-border text-primary hover:bg-surface-container'
-                }`}
-              >
-                <span>{zone.name.split('&')[0]}</span>
-              </button>
-            ))}
-          </div>
-
-          {/* Selected Zone Card */}
-          <motion.div
-            key={selectedZone.id}
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3 }}
-            className="bg-surface-crisp rounded-3xl p-6 sm:p-8 shadow-sm border border-muted-border grid grid-cols-1 lg:grid-cols-12 gap-8"
-          >
-            <div className="lg:col-span-5 space-y-4">
-              <div className="flex items-center gap-2">
-                <span className="material-symbols-outlined text-secondary text-2xl">location_on</span>
-                <h3 className="font-headline-sm text-xl font-bold text-primary">
-                  {selectedZone.name}
-                </h3>
-              </div>
-              <p className="text-xs text-secondary font-bold" dir="rtl">
-                {selectedZone.nameDari}
-              </p>
-              <div className="pt-2">
-                <span className="text-xs text-outline uppercase font-semibold block mb-2">
-                  Covered Provinces:
-                </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {selectedZone.provinces.map((p, idx) => (
-                    <span
-                      key={idx}
-                      className="px-2.5 py-1 rounded-lg bg-surface-container text-primary font-medium text-xs border border-muted-border"
-                    >
-                      {p}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="p-4 rounded-2xl bg-surface-container border border-muted-border flex flex-col justify-between">
-                <span className="text-xs text-outline">Provincial Delegates</span>
-                <span className="text-2xl font-bold text-primary my-1">{selectedZone.coordinators}</span>
-                <span className="text-[11px] text-teal-accent font-semibold">Active Delegates</span>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-surface-container border border-muted-border flex flex-col justify-between">
-                <span className="text-xs text-outline">Safe Learning Pods</span>
-                <span className="text-2xl font-bold text-secondary my-1">{selectedZone.learningPods}</span>
-                <span className="text-[11px] text-outline">Underground Pods</span>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-surface-container border border-muted-border flex flex-col justify-between">
-                <span className="text-xs text-outline">Livelihood Cohorts</span>
-                <span className="text-2xl font-bold text-primary my-1">{selectedZone.activeCohorts}</span>
-                <span className="text-[11px] text-teal-accent font-semibold">M1–M8 Running</span>
-              </div>
-
-              <div className="sm:col-span-3 p-4 rounded-2xl bg-secondary-fixed/20 border border-secondary/20 space-y-1.5 text-xs">
-                <div className="flex items-center gap-1.5 text-primary font-bold">
-                  <span className="material-symbols-outlined text-sm text-secondary">tune</span>
-                  <span>Priority Field Interventions:</span>
-                </div>
-                <p className="text-slate-text/80">{selectedZone.priorityFocus}</p>
-                <div className="pt-1 flex items-center gap-1.5 text-outline">
-                  <span className="material-symbols-outlined text-sm text-outline">security</span>
-                  <span className="font-semibold text-primary">Security Mitigations:</span>
-                  <span>{selectedZone.keyChallenge}</span>
-                </div>
-              </div>
-            </div>
-          </motion.div>
-        </div>
-      </section>
+      {/* DIRECTIVE 02 — OUR GOAL TEASER (full narrative lives on About) */}
+      <OurGoalSection variant="compact" locale={lang} onNavigate={onNavigate} />
 
       {/* CORE PROGRAM DIRECTORY PREVIEW */}
       <section className="w-full py-20 bg-background">
@@ -792,53 +520,26 @@ export default function HomeView({
         </div>
       </section>
 
-      {/* NEW INTERACTIVE BENEFICIARY QUOTE SPOTLIGHT CAROUSEL */}
+      {/* BENEFICIARY VOICE SPOTLIGHT (static — full stories live on Stories) */}
       <section className="w-full py-16 bg-surface-container-low border-b border-muted-border">
         <div className="max-w-4xl mx-auto px-6">
           <div className="bg-surface-crisp rounded-3xl p-8 sm:p-12 shadow-sm border border-muted-border relative">
-            <div className="flex items-center justify-between mb-6">
-              <span className="text-xs uppercase tracking-widest text-secondary font-bold flex items-center gap-1.5">
-                <span className="material-symbols-outlined text-lg">format_quote</span>
-                <span>Voices of Autonomous Resilience</span>
-              </span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handlePrevQuote}
-                  className="w-8 h-8 rounded-full border border-muted-border bg-surface hover:bg-surface-container flex items-center justify-center text-primary transition-colors cursor-pointer"
-                >
-                  <span className="material-symbols-outlined text-sm">arrow_back</span>
-                </button>
-                <span className="text-xs font-mono font-semibold text-outline">
-                  {quoteIndex + 1} / {BENEFICIARY_QUOTES.length}
-                </span>
-                <button
-                  type="button"
-                  onClick={handleNextQuote}
-                  className="w-8 h-8 rounded-full border border-muted-border bg-surface hover:bg-surface-container flex items-center justify-center text-primary transition-colors cursor-pointer"
-                >
-                  <span className="material-symbols-outlined text-sm">arrow_forward</span>
-                </button>
-              </div>
-            </div>
+            <span className="text-xs uppercase tracking-widest text-secondary font-bold flex items-center gap-1.5 mb-6">
+              <span className="material-symbols-outlined text-lg">format_quote</span>
+              <span>Voices of Autonomous Resilience</span>
+            </span>
 
-            <motion.div
-              key={quoteIndex}
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.3 }}
-              className="space-y-6"
-            >
+            <div className="space-y-6">
               <p className="font-serif italic text-lg sm:text-2xl text-primary font-medium leading-relaxed">
-                &ldquo;{currentQuote.quote}&rdquo;
+                &ldquo;{FEATURED_QUOTE.quote}&rdquo;
               </p>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between pt-4 border-t border-muted-border gap-4">
                 <div>
                   <h4 className="font-headline-sm text-base font-bold text-primary">
-                    {currentQuote.author}
+                    {FEATURED_QUOTE.author}
                   </h4>
                   <p className="text-xs text-outline">
-                    {currentQuote.province} Province • {currentQuote.program} ({currentQuote.year})
+                    {FEATURED_QUOTE.province} Province • {FEATURED_QUOTE.program} ({FEATURED_QUOTE.year})
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -860,68 +561,67 @@ export default function HomeView({
                   </button>
                 </div>
               </div>
-            </motion.div>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* RECENT DISPATCHES & FIELD NEWS */}
-      <section className="w-full py-20 bg-background">
+      {/* LATEST DISPATCH STRIP (full archive lives on News & Events) */}
+      <section className="w-full py-12 bg-background">
         <div className="max-w-7xl mx-auto px-6 lg:px-12">
-          <div className="flex flex-col md:flex-row md:items-end justify-between mb-14 gap-6">
-            <div className="space-y-3">
-              <span className="font-label-sm text-label-sm tracking-widest text-secondary uppercase font-semibold">
-                Verified Dispatches
+          <div className="w-full bg-surface-crisp rounded-2xl p-5 sm:p-6 shadow-sm hover:shadow-md transition-all border border-muted-border flex flex-col sm:flex-row sm:items-center gap-4">
+            <span className="px-3 py-1 rounded-full bg-surface-container text-primary font-label-sm text-[11px] font-bold whitespace-nowrap self-start">
+              {latestDispatch.category}
+            </span>
+            <button
+              onClick={() => onSelectNews(latestDispatch)}
+              type="button"
+              className="flex-1 min-w-0 text-left cursor-pointer group"
+            >
+              <span className="block font-headline-sm text-base font-bold text-primary group-hover:text-secondary transition-colors leading-snug">
+                {latestDispatch.title}
               </span>
-              <h2 className="font-headline-lg text-headline-lg text-primary">
-                Latest News & Human Rights Briefs
-              </h2>
-            </div>
+              <span className="block text-xs text-outline mt-1">
+                {latestDispatch.date} • {NEWS_STORIES.length} recent dispatches in the archive
+              </span>
+            </button>
             <button
               onClick={() => onNavigate('news-events')}
-              className="inline-flex items-center gap-2 text-primary hover:text-secondary font-label-md text-label-md font-bold self-start md:self-auto transition-colors cursor-pointer"
               type="button"
+              className="inline-flex items-center gap-1.5 text-secondary hover:text-primary font-label-sm text-label-sm font-semibold whitespace-nowrap cursor-pointer transition-colors self-start sm:self-center"
             >
               <span>Read All Updates</span>
-              <span className="material-symbols-outlined text-[18px]">east</span>
+              <span className="material-symbols-outlined text-[16px]">east</span>
             </button>
           </div>
+        </div>
+      </section>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            {NEWS_STORIES.map((story) => (
-              <motion.article
-                whileHover={{ y: -5 }}
-                key={story.id}
-                className="bg-surface-crisp rounded-3xl p-7 shadow-sm hover:shadow-lg transition-all flex flex-col justify-between border border-muted-border"
+      {/* CONTINUE EXPLORING — one-line bridges to subpage depth */}
+      <section className="w-full pb-4 pt-2 bg-background">
+        <div className="max-w-7xl mx-auto px-6 lg:px-12">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {exploreBridges.map((bridge) => (
+              <button
+                key={bridge.target}
+                type="button"
+                onClick={() => onNavigate(bridge.target)}
+                className="text-left bg-surface-crisp rounded-2xl p-5 border border-muted-border shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer group"
               >
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <span className="px-3 py-1 rounded-full bg-surface-container text-primary font-label-sm text-[11px] font-bold">
-                      {story.category}
-                    </span>
-                    <time className="font-body-sm text-[12px] text-outline">{story.date}</time>
-                  </div>
-                  <h3
-                    onClick={() => onSelectNews(story)}
-                    className="font-headline-sm text-headline-sm text-primary hover:text-secondary transition-colors cursor-pointer font-bold leading-snug"
-                  >
-                    {story.title}
-                  </h3>
-                  <p className="font-body-sm text-on-surface-variant text-[13px] leading-relaxed">
-                    {story.summary}
-                  </p>
-                </div>
-                <div className="pt-6">
-                  <button
-                    onClick={() => onSelectNews(story)}
-                    className="text-secondary hover:text-primary font-label-sm text-label-sm font-semibold flex items-center gap-1.5 cursor-pointer"
-                    type="button"
-                  >
-                    <span>Read Statement</span>
-                    <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
-                  </button>
-                </div>
-              </motion.article>
+                <span className="w-9 h-9 rounded-xl bg-secondary-fixed text-primary flex items-center justify-center mb-3">
+                  <span className="material-symbols-outlined text-[20px]">{bridge.icon}</span>
+                </span>
+                <span className="block text-[13px] font-bold text-primary group-hover:text-secondary transition-colors">
+                  {bridge.title}
+                </span>
+                <span className="block text-[12px] text-on-surface-variant leading-relaxed mt-1">
+                  {bridge.detail}
+                </span>
+                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-teal-accent mt-2.5">
+                  <span>Explore</span>
+                  <span className="material-symbols-outlined text-[14px]">arrow_forward</span>
+                </span>
+              </button>
             ))}
           </div>
         </div>

@@ -61,8 +61,8 @@
   --color-error-container: #ffdad6;
   --color-on-error-container: #93000a;
 
-  --font-serif: "Playfair Display", Georgia, serif;
-  --font-sans: "Montserrat", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-serif: var(--font-playfair), "Playfair Display", Georgia, serif;
+  --font-sans: var(--font-montserrat), "Montserrat", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
 @layer base {
@@ -163,9 +163,14 @@
   font-weight: 600;
 }
 
-/* Material Symbols Outlined settings */
+/* Material Symbols Outlined settings.
+   The FOUT guards (`flex-shrink`, `max-width`, `overflow`) are load-bearing:
+   the font loads with `display=swap`, so before it arrives the browser renders
+   the ligature word ("diversity_3", "favorite", …) in a fallback font. Without
+   the clip that word is far wider than the icon and blows up every flex row
+   it sits in. Once loaded the glyph fits in 1em, so the clip is a no-op. */
 .material-symbols-outlined {
-  font-family: 'Material Symbols Outlined';
+  font-family: var(--font-symbols), 'Material Symbols Outlined';
   font-weight: normal;
   font-style: normal;
   font-size: 24px;
@@ -177,4 +182,8 @@
   word-wrap: normal;
   direction: ltr;
   -webkit-font-smoothing: antialiased;
+  flex-shrink: 0;
+  max-width: 1.5em;
+  overflow: hidden;
+  vertical-align: middle;
 }

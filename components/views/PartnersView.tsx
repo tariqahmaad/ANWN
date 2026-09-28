@@ -2,6 +2,8 @@
 
 import React from 'react';
 import { PARTNERS_DATA, Partner } from '@/lib/data';
+import DonorValueSection from '@/components/sections/DonorValueSection';
+import SecurityPrivacySection from '@/components/sections/SecurityPrivacySection';
 
 interface PartnersViewProps {
   onNavigate: (path: string) => void;
@@ -107,6 +109,9 @@ export default function PartnersView({ onNavigate, onOpenPartner }: PartnersView
         </div>
       </section>
 
+      {/* DIRECTIVE 04 — STRUCTURED PARTNERSHIP TIERS (consistent sponsorship ladder) */}
+      <DonorValueSection variant="tiers" onNavigate={onNavigate} onOpenPartner={onOpenPartner} />
+
       {/* Partnership Model Blueprint */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-12 pt-16">
         <div className="bg-primary rounded-2xl p-8 md:p-12 text-surface relative overflow-hidden shadow-level-3">
@@ -168,6 +173,11 @@ export default function PartnersView({ onNavigate, onOpenPartner }: PartnersView
           </div>
         </div>
       </section>
+
+      {/* DIRECTIVE 03 — SECURITY & PRIVACY OVERVIEW (institutional due diligence) */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-12 pt-12">
+        <SecurityPrivacySection variant="compact" />
+      </div>
     </div>
   );
 }

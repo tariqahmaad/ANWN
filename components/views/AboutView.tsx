@@ -2,8 +2,12 @@
 
 import React from 'react';
 import { LEADERSHIP_TEAM, Leader } from '@/lib/data';
+import OurGoalSection from '@/components/sections/OurGoalSection';
+import SecurityPrivacySection from '@/components/sections/SecurityPrivacySection';
+import DonorValueSection from '@/components/sections/DonorValueSection';
 
 interface AboutViewProps {
+  lang: 'en' | 'fa' | 'ps';
   onNavigate: (path: string) => void;
   onSelectLeader: (leader: Leader) => void;
   onOpenDocument: (docType: string) => void;
@@ -12,6 +16,7 @@ interface AboutViewProps {
 }
 
 export default function AboutView({
+  lang,
   onNavigate,
   onSelectLeader,
   onOpenDocument,
@@ -192,6 +197,9 @@ export default function AboutView({
           </div>
         </div>
       </section>
+
+      {/* DIRECTIVE 02 — OUR GOAL CALLOUT (why we started, bilingual + pitch-ready) */}
+      <OurGoalSection variant="compact" locale={lang} onNavigate={onNavigate} />
 
       {/* Section: Journey / Milestones (Roadmap) */}
       <section className="w-full bg-canvas-tinted py-16 px-6 lg:px-12 border-y border-muted-border" id="roadmap">
@@ -529,6 +537,12 @@ export default function AboutView({
           </div>
         </div>
       </section>
+
+      {/* DIRECTIVE 03 — SECURITY & PRIVACY OVERVIEW (donor trust disclosure) */}
+      <SecurityPrivacySection variant="compact" onOpenDocument={onOpenDocument} />
+
+      {/* DIRECTIVE 04 — DONOR VALUE TIERS (consistent cross-page ladder) */}
+      <DonorValueSection variant="tiers" onNavigate={onNavigate} onOpenPartner={onOpenPartner} />
 
       {/* Section: Partner With Network CTA Banner */}
       <section className="max-w-7xl mx-auto px-6 lg:px-12 pb-20 w-full">
