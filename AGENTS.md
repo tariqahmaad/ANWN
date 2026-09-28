@@ -199,6 +199,7 @@ Duplication is the most expensive defect in this codebase: the same figure copie
 - **New documents → `DocumentModal`'s `docData` record** plus a Footer link; keep the `category · date / author · pages` header format.
 - **Styling:** Tailwind utilities with theme tokens only (§3). No new CSS files, no inline `style` colors, no new breakpoints. **Build mobile-first and check §3.5 before calling any layout change done.**
 - **Ask before:** adding dependencies, changing fonts/routing/i18n scaffolding, touching `.env*`, deleting files, or resolving a `PLACEHOLDER`/open item.
+- **Git authorship:** never invent a commit author. Use the identity already configured (`git config user.name` / `git config user.email`) exactly as-is — no `-c user.name=…` overrides, no `@local` addresses. If none is configured, stop and ask the user instead of committing.
 
 ### 7.3 Parallel subagents for heavy work
 
@@ -217,7 +218,7 @@ When a task is heavy — multi-page integrations, audits across many files, mult
 4. **Responsive check (§3.5)** for any layout, component, or copy change: verify no horizontal overflow at 320px / 375px / 768px / 1280px, in English **and** دری. If you could not check visually, say so explicitly in the summary rather than implying it passed.
 
 ### 7.5 Banned list
-Raw hex/rgb in components · new `@theme` tokens without approval · new deps · payment SDKs/card inputs · real secrets/keys/bank data · face photos or full names for beneficiaries · `left-/right-` physical utilities · ad-hoc font sizes outside §3.3 · English-only additions to user-facing flows (ship the Dari/Pashto microcopy or mark the gap explicitly) · CMS/admin rebuilds · **invented breakpoints (`xs:` and friends) · fixed widths that overflow 320px · a control hidden on mobile with no drawer equivalent · shipping a layout change without checking it at 320px (§3.5) · a copied/pasted second version of a component that already exists · re-typing a figure, stat, or sentence that lives in `lib/data.ts` / `lib/strategy.ts` (§4).**
+Raw hex/rgb in components · new `@theme` tokens without approval · new deps · payment SDKs/card inputs · real secrets/keys/bank data · face photos or full names for beneficiaries · `left-/right-` physical utilities · ad-hoc font sizes outside §3.3 · English-only additions to user-facing flows (ship the Dari/Pashto microcopy or mark the gap explicitly) · CMS/admin rebuilds · **invented breakpoints (`xs:` and friends) · fixed widths that overflow 320px · a control hidden on mobile with no drawer equivalent · shipping a layout change without checking it at 320px (§3.5) · a copied/pasted second version of a component that already exists · re-typing a figure, stat, or sentence that lives in `lib/data.ts` / `lib/strategy.ts` (§4) · committing under an invented author/email — use the configured git identity as-is (§7.2).**
 
 ---
 
@@ -248,4 +249,5 @@ Rules: the **same tiers, metrics, and allocation figures appear on every page** 
 - [ ] Safety rules per §6 unbroken (especially ADR-008).
 - [ ] `tsc --noEmit` clean + `next build` succeeds.
 - [ ] Diff is minimal and intentional; §8 map and `docs/12` updated if sections moved.
+- [ ] Commits (if any) carry the user's configured git identity — never an invented author (§7.2).
 - [ ] Final summary states: what changed (files), which docs governed, verification output, and anything left as `PLACEHOLDER`.
