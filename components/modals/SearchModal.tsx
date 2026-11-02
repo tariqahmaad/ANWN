@@ -1,14 +1,19 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { PROGRAMS_DATA, LIVELIHOOD_MODELS, SUCCESS_STORIES, NEWS_STORIES, RESOURCES_DATA } from '@/lib/data';
+import { PROGRAMS_DATA, LIVELIHOOD_MODELS, SUCCESS_STORIES, NEWS_STORIES, RESOURCES_DATA, type NewsItem } from '@/lib/data';
+import { useModalA11y } from '@/lib/useModalA11y';
 
 interface SearchModalProps {
   isOpen: boolean;
   onClose: () => void;
   onNavigate: (path: string) => void;
   onSelectProgram?: (programId: string) => void;
+  /** Open a library document straight from a result (no dead-end page hop). */
+  onOpenDocument?: (docType: string) => void;
+  /** Open the dispatch reader straight from a result. */
+  onSelectNews?: (news: NewsItem) => void;
 }
 
 export default function SearchModal({
@@ -16,6 +21,8 @@ export default function SearchModal({
   onClose,
   onNavigate,
   onSelectProgram,
+  onOpenDocument,
+  onSelectNews,
 }: SearchModalProps) {
   const [query, setQuery] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
@@ -25,23 +32,11 @@ export default function SearchModal({
     onClose();
   }, [onClose]);
 
-  useEffect(() => {
-    if (isOpen) {
-      const timer = setTimeout(() => inputRef.current?.focus(), 50);
-      return () => clearTimeout(timer);
-    }
-  }, [isOpen]);
-
-  // Handle Cmd+K / Ctrl+K and Esc
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
-        handleClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, handleClose]);
+  const panelRef = useModalA11y<HTMLDivElement>({
+    open: isOpen,
+    onClose: handleClose,
+    initialFocusRef: inputRef,
+  });
 
   const searchResults = useMemo(() => {
     if (!query.trim()) return [];
@@ -137,7 +132,8 @@ export default function SearchModal({
           category: 'Dispatches',
           icon: 'campaign',
           action: () => {
-            onNavigate('news-events');
+            if (onSelectNews) onSelectNews(news);
+            else onNavigate('news-events');
             onClose();
           },
         });
@@ -158,7 +154,8 @@ export default function SearchModal({
           category: 'Resources',
           icon: 'description',
           action: () => {
-            onNavigate('resources');
+            if (onOpenDocument) onOpenDocument(res.id);
+            else onNavigate('resources');
             onClose();
           },
         });
@@ -166,7 +163,7 @@ export default function SearchModal({
     });
 
     return results.slice(0, 10);
-  }, [query, onNavigate, onSelectProgram, onClose]);
+  }, [query, onNavigate, onSelectProgram, onOpenDocument, onSelectNews, onClose]);
 
   return (
     <AnimatePresence>
@@ -177,12 +174,17 @@ export default function SearchModal({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            onClick={onClose}
+            onClick={handleClose}
             className="fixed inset-0 bg-primary/40 backdrop-blur-md"
           />
 
           {/* Modal Card */}
           <motion.div
+            ref={panelRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Site search"
+            tabIndex={-1}
             initial={{ opacity: 0, scale: 0.95, y: -20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: -20 }}
@@ -191,10 +193,11 @@ export default function SearchModal({
           >
             {/* Search Input Bar */}
             <div className="p-4 sm:p-5 border-b border-muted-border flex items-center gap-3">
-              <span className="material-symbols-outlined text-secondary text-2xl">search</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-secondary text-2xl">search</span>
               <input
                 ref={inputRef}
                 type="text"
+                aria-label="Search the site"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search programs, livelihood models, stories, dispatches..."
@@ -204,37 +207,44 @@ export default function SearchModal({
                 <button
                   type="button"
                   onClick={() => setQuery('')}
-                  className="text-outline hover:text-primary p-1 rounded-full cursor-pointer"
+                  aria-label="Clear search"
+                  className="text-on-surface-variant hover:text-primary p-1 rounded-full cursor-pointer"
                 >
-                  <span className="material-symbols-outlined text-lg">close</span>
+                  <span aria-hidden="true" className="material-symbols-outlined text-lg">close</span>
                 </button>
               )}
-              <kbd className="hidden sm:inline-block px-2 py-0.5 text-[11px] font-mono font-semibold bg-surface-container text-outline rounded border border-muted-border">
+              <kbd className="hidden sm:inline-block px-2 py-0.5 text-[11px] font-mono font-semibold bg-surface-container text-on-surface-variant rounded border border-muted-border">
                 ESC
               </kbd>
             </div>
 
             {/* Suggestions / Results */}
             <div className="max-h-[60vh] overflow-y-auto p-3">
+              <div role="status" aria-live="polite" className="sr-only">
+                {query.trim() === ''
+                  ? ''
+                  : `${searchResults.length} ${searchResults.length === 1 ? 'result' : 'results'} found.`}
+              </div>
               {query.trim() === '' ? (
                 <div className="p-6 text-center">
-                  <p className="text-xs font-semibold text-outline uppercase tracking-wider mb-4">
+                  <p className="text-xs font-semibold text-on-surface-variant uppercase tracking-wider mb-4">
                     Quick Navigation Suggestions
                   </p>
                   <div className="flex flex-wrap justify-center gap-2">
                     {[
-                      { label: 'Track 2 Models (M1–M8)', path: 'programs' },
+                      { label: 'Track 2 Models (M1–M8)', path: 'programs?tab=livelihoods' },
                       { label: 'Fatima’s Story', path: 'stories' },
-                      { label: 'Women in Leadership', path: 'programs' },
-                      { label: 'Annual Financial Audit', path: 'resources' },
-                      { label: 'UN CEDAW Submissions', path: 'resources' },
+                      { label: 'Women in Leadership', path: 'programs?program=women-in-leadership' },
+                      { label: 'Annual Financial Audit', doc: 'audit-2023' },
+                      { label: 'UN CEDAW Submission', doc: 'cedaw-shadow-report-2024' },
                       { label: 'Donate & Ways to Give', path: 'donate' },
-                    ].map((item, idx) => (
+                    ].map((item) => (
                       <button
-                        key={idx}
+                        key={item.label}
                         type="button"
                         onClick={() => {
-                          onNavigate(item.path);
+                          if ('doc' in item && item.doc && onOpenDocument) onOpenDocument(item.doc);
+                          else if ('path' in item && item.path) onNavigate(item.path);
                           onClose();
                         }}
                         className="px-3 py-1.5 rounded-full bg-surface-container text-xs font-medium text-primary hover:bg-secondary-fixed hover:text-primary transition-colors cursor-pointer"
@@ -251,17 +261,17 @@ export default function SearchModal({
                       key={item.id}
                       type="button"
                       onClick={item.action}
-                      className="w-full flex items-center justify-between p-3 rounded-2xl hover:bg-surface-container transition-all text-left group cursor-pointer"
+                      className="w-full flex items-center justify-between p-3 rounded-2xl hover:bg-surface-container transition-all text-start group cursor-pointer"
                     >
                       <div className="flex items-center gap-3">
                         <div className="w-9 h-9 rounded-xl bg-secondary-fixed/50 text-primary flex items-center justify-center shrink-0 group-hover:bg-primary group-hover:text-white transition-colors">
-                          <span className="material-symbols-outlined text-lg">{item.icon}</span>
+                          <span aria-hidden="true" className="material-symbols-outlined text-lg">{item.icon}</span>
                         </div>
                         <div>
                           <h4 className="text-sm font-bold text-primary group-hover:text-secondary transition-colors">
                             {item.title}
                           </h4>
-                          <p className="text-xs text-outline">{item.subtitle}</p>
+                          <p className="text-xs text-on-surface-variant">{item.subtitle}</p>
                         </div>
                       </div>
                       <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-surface-container-high text-secondary shrink-0">
@@ -271,12 +281,12 @@ export default function SearchModal({
                   ))}
                 </div>
               ) : (
-                <div className="p-8 text-center text-outline">
-                  <span className="material-symbols-outlined text-4xl mb-2 text-outline/60">
+                <div className="p-8 text-center text-on-surface-variant">
+                  <span aria-hidden="true" className="material-symbols-outlined text-4xl mb-2 text-on-surface-variant/60">
                     manage_search
                   </span>
                   <p className="text-sm font-medium">No results found for &ldquo;{query}&rdquo;</p>
-                  <p className="text-xs mt-1 text-outline/70">
+                  <p className="text-xs mt-1 text-on-surface-variant/70">
                     Try searching for &quot;M1&quot;, &quot;artisan&quot;, &quot;literacy&quot;, or &quot;leadership&quot;.
                   </p>
                 </div>
@@ -284,11 +294,11 @@ export default function SearchModal({
             </div>
 
             {/* Footer Bar */}
-            <div className="p-3 bg-surface-container-low border-t border-muted-border flex items-center justify-between text-[11px] text-outline px-5">
+            <div className="p-3 bg-surface-container-low border-t border-muted-border flex items-center justify-between text-[11px] text-on-surface-variant px-5">
               <span>Press <kbd className="font-mono bg-surface px-1 py-0.5 rounded border border-muted-border">Cmd+K</kbd> anywhere to open</span>
               <button
                 type="button"
-                onClick={onClose}
+                onClick={handleClose}
                 className="text-secondary font-semibold hover:underline cursor-pointer"
               >
                 Close Search

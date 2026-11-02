@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useId } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useToast } from '@/components/Toast';
+import { useModalA11y } from '@/lib/useModalA11y';
 
 interface ResourcesViewProps {
   onOpenDocument: (docType: string) => void;
@@ -19,7 +20,6 @@ interface DocItem {
   pages: string;
   description: string;
   icon: string;
-  sha256: string;
   citation: string;
 }
 
@@ -35,7 +35,6 @@ const DOCUMENTS: DocItem[] = [
     description:
       'The definitive founding statutes, governance mechanisms, non-partisan mandate, and decentralized provincial steering council framework.',
     icon: 'description',
-    sha256: '9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08',
     citation: "Afghanistan National Women's Network (ANWN). (2024). Annual Charter and Constitution: Framework for Decentralized Governance across 34 Provinces. Kabul & International Secretariat.",
   },
   {
@@ -47,9 +46,8 @@ const DOCUMENTS: DocItem[] = [
     date: 'March 2024',
     pages: '32 pages',
     description:
-      'Dual-custody verification ledger audit detailing zero-leakage direct aid disbursement to women cooperatives across 34 provinces.',
+      'Dual-custody verification ledger audit of direct-aid disbursement to women’s cooperatives across 34 provinces.',
     icon: 'verified',
-    sha256: '5e884898da28047151d0e56f8dc6292773603d0d6aabbdd62a11ef721d1542d8',
     citation: "AWEHA & Deloitte Advisory Board. (2024). Independent Audit of Humanitarian & Grassroots Funds: Afghanistan National Women's Network 2023–2024. Geneva.",
   },
   {
@@ -63,7 +61,6 @@ const DOCUMENTS: DocItem[] = [
     description:
       'Comprehensive empirical testimony documenting systemic educational denials, arbitrary employment bans, and safe civil defense recommendations.',
     icon: 'gavel',
-    sha256: '4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a',
     citation: "ANWN Human Rights Pod. (2024). Shadow Report to the UN Special Rapporteur on Human Rights in Afghanistan: Institutionalized Erasure & Women's Grassroots Counter-Strategies. Geneva: UN OHCHR.",
   },
   {
@@ -77,7 +74,6 @@ const DOCUMENTS: DocItem[] = [
     description:
       'Curriculum guides for offline caching, solar-powered e-readers, encrypted local area networks, and STEM certification for girls.',
     icon: 'school',
-    sha256: 'ef2d127de37b942baad06145e54b0c619a1f22327b2ebbcfbec78f5564afe39d',
     citation: "ANWN Educational Directorate. (2024). 4-Level Digital Literacy Ladder Curriculum and Offline Deployment Protocol. Kabul: Open Learning Division.",
   },
 ];
@@ -87,6 +83,11 @@ export default function ResourcesView({ onOpenDocument, onNavigate }: ResourcesV
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [selectedDocForCitation, setSelectedDocForCitation] = useState<DocItem | null>(null);
+  const citationTitleId = useId();
+  const citationPanelRef = useModalA11y<HTMLDivElement>({
+    open: selectedDocForCitation !== null,
+    onClose: () => setSelectedDocForCitation(null),
+  });
 
   const categories = ['All', 'Institutional Governance', 'Financial Governance', 'Human Rights Dossier', 'Educational Framework'];
 
@@ -107,22 +108,19 @@ export default function ResourcesView({ onOpenDocument, onNavigate }: ResourcesV
     setSelectedDocForCitation(null);
   };
 
-  const handleDownloadSimulation = (doc: DocItem) => {
-    showToast(`Downloading "${doc.title.split('(')[0]}" (${doc.format.split('•')[1]})...`, 'info', 'download');
-    setTimeout(() => {
-      showToast('Document downloaded and verified with SHA-256 hash.', 'success', 'verified');
-    }, 1500);
+  const handlePreviewNotice = () => {
+    showToast('Preview only — signed PDFs are released by the client at launch.', 'info', 'info');
   };
 
   return (
     <div className="flex flex-col w-full bg-background min-h-screen pb-20">
       {/* Editorial Header */}
-      <section className="w-full bg-surface-crisp py-12 px-6 lg:px-12 border-b border-muted-border">
+      <section className="w-full bg-surface-crisp py-12 px-4 sm:px-6 lg:px-12 border-b border-muted-border">
         <div className="max-w-7xl mx-auto flex flex-col gap-4">
           <div className="flex items-center gap-2 font-label-sm text-label-sm text-secondary uppercase tracking-widest font-semibold">
             <button
               onClick={() => onNavigate('home')}
-              className="hover:underline text-outline cursor-pointer"
+              className="hover:underline text-on-surface-variant cursor-pointer"
               type="button"
             >
               Home
@@ -133,7 +131,7 @@ export default function ResourcesView({ onOpenDocument, onNavigate }: ResourcesV
 
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
             <div>
-              <h1 className="font-headline-lg text-2xl sm:text-4xl text-primary tracking-tight font-bold">
+              <h1 className="font-headline-lg text-primary tracking-tight break-words">
                 Public Archives & Policy Dossiers
               </h1>
               <p className="font-body-lg text-sm sm:text-base text-on-surface-variant max-w-2xl mt-1">
@@ -141,28 +139,34 @@ export default function ResourcesView({ onOpenDocument, onNavigate }: ResourcesV
                 decentralized educational toolkits available for academic and diplomatic partners.
               </p>
             </div>
-            <div className="flex items-center gap-2 text-outline font-label-sm text-xs bg-surface-container px-3 py-1.5 rounded-full border border-muted-border">
-              <span className="material-symbols-outlined text-teal-accent text-sm">lock</span>
-              <span>Cryptographically signed & verified</span>
+            <div className="flex items-center gap-2 text-on-surface-variant font-label-sm text-xs bg-surface-container px-3 py-1.5 rounded-full border border-muted-border">
+              <span aria-hidden="true" className="material-symbols-outlined text-tertiary-container text-sm">
+                description
+              </span>
+              <span>Preview editions · citations available</span>
             </div>
           </div>
         </div>
       </section>
 
       {/* Filter and Search Bar */}
-      <section className="max-w-7xl mx-auto px-6 lg:px-12 pt-8 w-full">
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-12 pt-8 w-full">
         <div className="flex flex-col md:flex-row items-center justify-between gap-4 bg-surface-crisp p-4 rounded-2xl border border-muted-border shadow-sm">
           {/* Search Box */}
           <div className="relative w-full md:w-80">
-            <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline text-lg">
+            <label htmlFor="resources-search" className="sr-only">
+              Search reports and dossiers
+            </label>
+            <span aria-hidden="true" className="material-symbols-outlined absolute start-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-lg">
               search
             </span>
             <input
+              id="resources-search"
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search reports and dossiers..."
-              className="w-full pl-9 pr-4 py-2 rounded-xl bg-surface-container border border-muted-border text-xs text-primary focus:outline-none focus:ring-2 focus:ring-secondary/40 font-medium"
+              className="w-full ps-9 pe-4 py-2.5 rounded-xl bg-surface-container border border-muted-border text-sm text-primary focus:outline-none focus:ring-2 focus:ring-secondary/40 font-medium min-h-[44px]"
             />
           </div>
 
@@ -176,7 +180,7 @@ export default function ResourcesView({ onOpenDocument, onNavigate }: ResourcesV
                 className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                   selectedCategory === cat
                     ? 'bg-primary text-white shadow-sm'
-                    : 'bg-surface-container text-outline hover:text-primary'
+                    : 'bg-surface-container text-on-surface-variant hover:text-primary'
                 }`}
               >
                 {cat}
@@ -187,7 +191,28 @@ export default function ResourcesView({ onOpenDocument, onNavigate }: ResourcesV
       </section>
 
       {/* Documents Grid */}
-      <section className="max-w-7xl mx-auto px-6 lg:px-12 py-8 w-full">
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-12 py-8 w-full">
+        {filteredDocs.length === 0 && (
+          <div role="status" className="bg-surface-crisp rounded-3xl border border-muted-border p-10 text-center space-y-3">
+            <span aria-hidden="true" className="material-symbols-outlined text-4xl text-on-surface-variant/60">
+              search_off
+            </span>
+            <p className="font-headline-sm text-lg text-primary">No documents match this filter</p>
+            <p className="font-body-sm text-xs text-on-surface-variant max-w-sm mx-auto">
+              Clear the search or pick “All” to see the full library.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('');
+                setSelectedCategory('All');
+              }}
+              className="min-h-[44px] px-5 rounded-full bg-primary text-white text-xs font-bold hover:bg-primary-container transition-colors cursor-pointer"
+            >
+              Reset filters
+            </button>
+          </div>
+        )}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {filteredDocs.map((doc) => (
             <motion.article
@@ -201,7 +226,7 @@ export default function ResourcesView({ onOpenDocument, onNavigate }: ResourcesV
                     <span className="material-symbols-outlined text-2xl">{doc.icon}</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="px-2.5 py-1 rounded-full bg-surface-container text-outline font-label-sm text-[11px] font-semibold">
+                    <span className="px-2.5 py-1 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-[11px] font-semibold">
                       {doc.pages}
                     </span>
                     <span className="px-2.5 py-1 rounded-full bg-secondary-fixed/40 text-primary font-label-sm text-[11px] font-bold">
@@ -211,13 +236,13 @@ export default function ResourcesView({ onOpenDocument, onNavigate }: ResourcesV
                 </div>
 
                 <div>
-                  <span className="font-label-sm text-[11px] text-teal-accent uppercase font-bold tracking-wider">
+                  <span className="font-label-sm text-[11px] text-tertiary-container uppercase font-bold tracking-wider">
                     {doc.category}
                   </span>
-                  <h3 className="font-headline-sm text-lg font-bold text-primary leading-snug mt-1">
+                  <h2 className="font-headline-sm text-lg text-primary leading-snug mt-1">
                     {doc.title}
-                  </h3>
-                  <p className="text-xs text-secondary font-semibold mt-1" dir="rtl">
+                  </h2>
+                  <p className="text-xs text-secondary font-semibold mt-1" dir="rtl" lang="fa">
                     {doc.titleDari}
                   </p>
                 </div>
@@ -226,10 +251,9 @@ export default function ResourcesView({ onOpenDocument, onNavigate }: ResourcesV
                   {doc.description}
                 </p>
 
-                {/* Cryptographic SHA-256 Fingerprint */}
-                <div className="p-3 rounded-xl bg-surface-container border border-muted-border font-mono text-[10px] text-outline break-all">
-                  <span className="font-bold text-primary uppercase block">SHA-256 Checksum:</span>
-                  <span>{doc.sha256}</span>
+                <div className="flex flex-wrap items-center gap-2 font-label-sm text-[11px] text-on-surface-variant">
+                  <span className="rounded-full bg-surface-container px-2.5 py-1">{doc.date}</span>
+                  <span className="rounded-full bg-surface-container px-2.5 py-1">{doc.pages}</span>
                 </div>
               </div>
 
@@ -237,28 +261,28 @@ export default function ResourcesView({ onOpenDocument, onNavigate }: ResourcesV
                 <button
                   type="button"
                   onClick={() => setSelectedDocForCitation(doc)}
-                  className="text-xs text-outline hover:text-primary font-semibold flex items-center gap-1 cursor-pointer"
+                  className="min-h-[44px] text-xs text-on-surface-variant hover:text-primary font-semibold flex items-center gap-1 cursor-pointer"
                 >
-                  <span className="material-symbols-outlined text-sm">format_quote</span>
+                  <span aria-hidden="true" className="material-symbols-outlined text-sm">format_quote</span>
                   <span>Cite This Work</span>
                 </button>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => onOpenDocument(doc.id)}
-                    className="px-4 py-2 rounded-full border border-muted-border text-primary hover:bg-surface-container text-xs font-bold transition-colors cursor-pointer"
+                    className="min-h-[44px] px-4 py-2 rounded-full border border-muted-border text-primary hover:bg-surface-container text-xs font-bold transition-colors cursor-pointer"
                   >
                     Executive Summary
                   </button>
 
                   <button
                     type="button"
-                    onClick={() => handleDownloadSimulation(doc)}
-                    className="px-4 py-2 rounded-full bg-primary hover:bg-secondary text-white text-xs font-bold shadow-sm transition-colors cursor-pointer inline-flex items-center gap-1.5"
+                    onClick={handlePreviewNotice}
+                    className="min-h-[44px] px-4 py-2 rounded-full bg-primary hover:bg-primary-container text-white text-xs font-bold shadow-sm transition-colors cursor-pointer inline-flex items-center gap-1.5"
                   >
-                    <span className="material-symbols-outlined text-sm">download</span>
-                    <span>Download PDF</span>
+                    <span aria-hidden="true" className="material-symbols-outlined text-sm">download</span>
+                    <span>Preview PDF</span>
                   </button>
                 </div>
               </div>
@@ -276,24 +300,31 @@ export default function ResourcesView({ onOpenDocument, onNavigate }: ResourcesV
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setSelectedDocForCitation(null)}
+              aria-hidden="true"
               className="fixed inset-0 bg-primary/60 backdrop-blur-md"
             />
             <motion.div
+              ref={citationPanelRef}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby={citationTitleId}
+              tabIndex={-1}
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="relative w-full max-w-xl bg-white rounded-3xl p-6 sm:p-8 shadow-2xl border border-muted-border z-10 space-y-4"
+              className="relative w-full max-w-xl bg-surface-crisp rounded-3xl p-6 sm:p-8 shadow-2xl border border-muted-border z-10 space-y-4 outline-none"
             >
-              <div className="flex items-center justify-between border-b border-muted-border pb-3">
-                <h3 className="font-headline-sm text-lg font-bold text-primary">
+              <div className="flex items-center justify-between gap-3 border-b border-muted-border pb-3">
+                <h2 id={citationTitleId} className="font-headline-sm text-lg text-primary">
                   Academic Citation (APA / Chicago)
-                </h3>
+                </h2>
                 <button
                   type="button"
                   onClick={() => setSelectedDocForCitation(null)}
-                  className="p-1 rounded-lg text-outline hover:text-primary cursor-pointer"
+                  aria-label="Close citation dialog"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-on-surface-variant hover:text-primary hover:bg-surface-container cursor-pointer"
                 >
-                  <span className="material-symbols-outlined text-lg">close</span>
+                  <span aria-hidden="true" className="material-symbols-outlined text-lg">close</span>
                 </button>
               </div>
 
@@ -305,16 +336,16 @@ export default function ResourcesView({ onOpenDocument, onNavigate }: ResourcesV
                 <button
                   type="button"
                   onClick={() => setSelectedDocForCitation(null)}
-                  className="px-4 py-2 rounded-full border border-muted-border text-xs font-bold text-primary hover:bg-surface transition-colors cursor-pointer"
+                  className="min-h-[44px] px-4 py-2 rounded-full border border-muted-border text-xs font-bold text-primary hover:bg-surface-container transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
                   onClick={() => handleCopyCitation(selectedDocForCitation.citation)}
-                  className="px-5 py-2 rounded-full bg-primary hover:bg-secondary text-white text-xs font-bold shadow-md transition-colors cursor-pointer inline-flex items-center gap-1.5"
+                  className="min-h-[44px] px-5 py-2 rounded-full bg-primary hover:bg-primary-container text-white text-xs font-bold shadow-md transition-colors cursor-pointer inline-flex items-center gap-1.5"
                 >
-                  <span className="material-symbols-outlined text-sm">content_copy</span>
+                  <span aria-hidden="true" className="material-symbols-outlined text-sm">content_copy</span>
                   <span>Copy Citation</span>
                 </button>
               </div>

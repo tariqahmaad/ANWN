@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Afghanistan National Women's Network">
+  <rect width="64" height="64" rx="14" fill="#250058" />
+  <path
+    d="M45.5 15.5c0 15.6-9.9 26.9-24.3 29.2-2.1.3-3.4-1-3.1-3C20.4 27.4 31.4 17 45.5 15.5Z"
+    fill="#79C9C7"
+  />
+  <path
+    d="M20.5 48.5 43 26"
+    stroke="#FDF8FF"
+    stroke-width="2.6"
+    stroke-linecap="round"
+  />
+  <path
+    d="M29.5 36.5h8.6M33.5 31.5h9.2M38 26.5h8.4"
+    stroke="#250058"
+    stroke-width="1.6"
+    stroke-linecap="round"
+    opacity="0.55"
+  />
+</svg>

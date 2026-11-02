@@ -1,17 +1,31 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { PROGRAMS_DATA, LIVELIHOOD_MODELS, Program, LivelihoodModel } from '@/lib/data';
+import { PROGRAMS_DATA, LIVELIHOOD_MODELS, Program } from '@/lib/data';
+import { HYBRID_PROVINCE_COVERAGE, impactMetric } from '@/lib/strategy';
 import { useToast } from '@/components/Toast';
 import HybridDeliverySection from '@/components/sections/HybridDeliverySection';
 import ReachExplorerSection from '@/components/sections/ReachExplorerSection';
 import DonorValueSection from '@/components/sections/DonorValueSection';
+import BrandImage from '@/components/BrandImage';
 
 interface ProgramsViewProps {
   onNavigate: (path: string) => void;
   onSelectProgram: (programId: string) => void;
   onOpenJoin: () => void;
+  /** Deep-linked tab from the nav (`programs?tab=ladder`). */
+  initialTab?: ProgramsTab;
+  /** Increments on every navigation, so re-requesting the same tab still works. */
+  intentSeq?: number;
+}
+
+export type ProgramsTab = 'core' | 'livelihoods' | 'ladder' | 'calculator';
+
+const PROGRAMS_TABS: ProgramsTab[] = ['core', 'livelihoods', 'ladder', 'calculator'];
+
+export function isProgramsTab(value: string | null): value is ProgramsTab {
+  return value !== null && (PROGRAMS_TABS as string[]).includes(value);
 }
 
 const LITERACY_LEVELS = [
@@ -65,11 +79,18 @@ export default function ProgramsView({
   onNavigate,
   onSelectProgram,
   onOpenJoin,
+  initialTab = 'core',
+  intentSeq = 0,
 }: ProgramsViewProps) {
   const { showToast } = useToast();
   const [filter, setFilter] = useState<string>('all');
-  const [activeTab, setActiveTab] = useState<'core' | 'livelihoods' | 'calculator' | 'ladder'>('core');
-  const [selectedModel, setSelectedModel] = useState<LivelihoodModel | null>(null);
+  const [activeTab, setActiveTab] = useState<ProgramsTab>(initialTab);
+
+  // The nav can request a tab after mount (e.g. "Track 2 Livelihood Models");
+  // keying the effect on intentSeq keeps a repeat click of the same link live.
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab, intentSeq]);
 
   // Calculator State
   const [cohortSize, setCohortSize] = useState<number>(25);
@@ -79,11 +100,9 @@ export default function ProgramsView({
   const selectedCalcModel =
     LIVELIHOOD_MODELS.find((m) => m.code === selectedCalcModelCode) || LIVELIHOOD_MODELS[0];
 
-  // Calculated values
-  const costPerWoman = 180; // $180 per woman for full 3-month cycle
-  const totalBudget = cohortSize * costPerWoman;
-  const solarKitsCount = Math.ceil(cohortSize / 2);
-  const monthlyHouseholdRevenue = cohortSize * 95; // Avg $95/month generated per woman
+  // Every figure below is sourced from the selected model (capitalCohort /
+  // incomeTimeline / connectivity / safetyProfile). No per-woman or per-month
+  // unit cost is computed here — those were invented and drifted (§4).
 
   const filteredPrograms = PROGRAMS_DATA.filter((p) => {
     if (filter === 'all') return true;
@@ -121,7 +140,7 @@ export default function ProgramsView({
             <div className="flex items-center gap-3">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary-fixed/20 border border-secondary-fixed/40 text-mint-soft font-label-sm text-xs font-semibold uppercase tracking-wider">
                 <span className="material-symbols-outlined text-[15px]">verified</span>
-                <span>Civic Programs & Livelihood Directory (FR-25–29, Track 2)</span>
+                <span>Civic Programs & Livelihood Directory</span>
               </span>
               <span className="text-primary-fixed-dim/40">•</span>
               <span className="font-label-sm text-xs text-primary-fixed-dim tracking-wider uppercase font-semibold">
@@ -138,7 +157,7 @@ export default function ProgramsView({
           {/* Main Headline Block */}
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-8 pb-2">
             <div className="max-w-3xl flex flex-col gap-3">
-              <h1 className="font-headline-lg text-3xl md:text-5xl font-bold tracking-tight text-surface">
+              <h1 className="font-headline-lg tracking-tight text-surface">
                 Autonomous Programs & Livelihoods
               </h1>
               <p className="font-body-md text-surface-variant text-base md:text-lg leading-relaxed">
@@ -151,7 +170,7 @@ export default function ProgramsView({
             <div className="flex items-center gap-6 p-4 rounded-xl bg-primary-container/90 border border-secondary/30 shadow-sm">
               <div className="flex flex-col">
                 <span className="font-stat-counter text-2xl md:text-3xl text-mint-soft font-bold">
-                  34
+                  {HYBRID_PROVINCE_COVERAGE.total}
                 </span>
                 <span className="font-label-sm text-[11px] text-surface-variant uppercase tracking-wider font-semibold">
                   Provinces
@@ -160,7 +179,7 @@ export default function ProgramsView({
               <div className="w-px h-10 bg-secondary/30" />
               <div className="flex flex-col">
                 <span className="font-stat-counter text-2xl md:text-3xl text-surface font-bold">
-                  15,000+
+                  {impactMetric('women-reached').value}
                 </span>
                 <span className="font-label-sm text-[11px] text-surface-variant uppercase tracking-wider font-semibold">
                   Women Reached
@@ -187,10 +206,10 @@ export default function ProgramsView({
             <button
               type="button"
               onClick={() => setActiveTab('core')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+              className={`px-4 py-2.5 min-h-[44px] rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
                 activeTab === 'core'
                   ? 'bg-primary text-white shadow-sm'
-                  : 'text-outline hover:text-primary'
+                  : 'text-on-surface-variant hover:text-primary'
               }`}
             >
               <span className="material-symbols-outlined text-[16px]">domain</span>
@@ -200,10 +219,10 @@ export default function ProgramsView({
             <button
               type="button"
               onClick={() => setActiveTab('livelihoods')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+              className={`px-4 py-2.5 min-h-[44px] rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
                 activeTab === 'livelihoods'
                   ? 'bg-primary text-white shadow-sm'
-                  : 'text-outline hover:text-primary'
+                  : 'text-on-surface-variant hover:text-primary'
               }`}
             >
               <span className="material-symbols-outlined text-[16px]">work</span>
@@ -213,10 +232,10 @@ export default function ProgramsView({
             <button
               type="button"
               onClick={() => setActiveTab('ladder')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+              className={`px-4 py-2.5 min-h-[44px] rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
                 activeTab === 'ladder'
                   ? 'bg-primary text-white shadow-sm'
-                  : 'text-outline hover:text-primary'
+                  : 'text-on-surface-variant hover:text-primary'
               }`}
             >
               <span className="material-symbols-outlined text-[16px]">trending_up</span>
@@ -226,10 +245,10 @@ export default function ProgramsView({
             <button
               type="button"
               onClick={() => setActiveTab('calculator')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+              className={`px-4 py-2.5 min-h-[44px] rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
                 activeTab === 'calculator'
-                  ? 'bg-teal-accent text-white shadow-sm'
-                  : 'text-outline hover:text-primary'
+                  ? 'bg-teal-accent text-tertiary shadow-sm'
+                  : 'text-on-surface-variant hover:text-primary'
               }`}
             >
               <span className="material-symbols-outlined text-[16px]">calculate</span>
@@ -243,10 +262,10 @@ export default function ProgramsView({
                 <button
                   key={cat}
                   onClick={() => setFilter(cat)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                  className={`px-3 py-2.5 min-h-[44px] inline-flex items-center rounded-full text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
                     filter === cat
                       ? 'bg-primary text-white shadow-sm'
-                      : 'bg-surface-container text-outline hover:text-primary'
+                      : 'bg-surface-container text-on-surface-variant hover:text-primary'
                   }`}
                   type="button"
                 >
@@ -271,19 +290,19 @@ export default function ProgramsView({
               >
                 <div>
                   <div className="relative h-52 bg-surface-container overflow-hidden">
-                    <img
+                    <BrandImage
                       src={prog.image}
                       alt={prog.title}
                       className="w-full h-full object-cover hover:scale-105 transition-transform duration-500"
                       referrerPolicy="no-referrer"
                     />
-                    <div className="absolute top-3 left-3 bg-surface-crisp/95 px-3 py-1 rounded-full text-[11px] font-bold text-primary shadow-sm">
+                    <div className="absolute top-3 start-3 bg-surface-crisp/95 px-3 py-1 rounded-full text-[11px] font-bold text-primary shadow-sm">
                       {prog.categoryLabel}
                     </div>
                   </div>
                   <div className="p-6 space-y-3">
-                    <div className="flex items-center justify-between text-xs text-outline font-semibold">
-                      <span className="flex items-center gap-1 text-teal-accent">
+                    <div className="flex items-center justify-between text-xs text-on-surface-variant font-semibold">
+                      <span className="flex items-center gap-1 text-tertiary-container">
                         <span className="material-symbols-outlined text-sm">{prog.statsIcon}</span>
                         <span>{prog.stats}</span>
                       </span>
@@ -302,7 +321,7 @@ export default function ProgramsView({
                 </div>
 
                 <div className="p-6 pt-0 flex items-center justify-between border-t border-muted-border/60 mt-4">
-                  <span className="text-xs text-outline">{prog.location}</span>
+                  <span className="text-xs text-on-surface-variant">{prog.location}</span>
                   <button
                     type="button"
                     onClick={() => onSelectProgram(prog.id)}
@@ -323,7 +342,7 @@ export default function ProgramsView({
             <div className="p-6 rounded-3xl bg-secondary-fixed/20 border border-secondary-fixed/40 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
               <div>
                 <span className="text-xs uppercase tracking-widest text-secondary font-bold">
-                  Track 2 Implementation Blueprint (Doc 10)
+                  Track 2 Implementation Blueprint (Livelihood Models)
                 </span>
                 <h2 className="font-headline-sm text-xl sm:text-2xl font-bold text-primary mt-1">
                   8 Decentralized Income & Livelihood Pathways
@@ -335,7 +354,7 @@ export default function ProgramsView({
               <button
                 type="button"
                 onClick={() => setActiveTab('calculator')}
-                className="px-5 py-2.5 rounded-full bg-teal-accent hover:bg-mint-soft text-white font-bold text-xs shadow-md transition-colors whitespace-nowrap cursor-pointer flex items-center gap-1.5"
+                className="px-5 py-2.5 rounded-full bg-teal-accent hover:bg-mint-soft text-tertiary font-bold text-xs shadow-md transition-colors whitespace-nowrap cursor-pointer flex items-center gap-1.5"
               >
                 <span className="material-symbols-outlined text-sm">calculate</span>
                 <span>Open Cohort Calculator</span>
@@ -354,7 +373,7 @@ export default function ProgramsView({
                       <span className="px-3 py-1 rounded-xl bg-primary text-white font-mono text-xs font-bold">
                         {model.code}
                       </span>
-                      <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-surface-container text-outline">
+                      <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-surface-container text-on-surface-variant">
                         {model.sector}
                       </span>
                     </div>
@@ -374,25 +393,25 @@ export default function ProgramsView({
 
                     <div className="grid grid-cols-2 gap-3 p-3.5 rounded-2xl bg-surface-container text-xs">
                       <div>
-                        <span className="text-outline block text-[11px]">Earning Timeline:</span>
+                        <span className="text-on-surface-variant block text-[11px]">Earning Timeline:</span>
                         <span className="font-bold text-primary">{model.incomeTimeline}</span>
                       </div>
                       <div>
-                        <span className="text-outline block text-[11px]">Capital per Cohort:</span>
-                        <span className="font-bold text-teal-accent">{model.capitalCohort}</span>
+                        <span className="text-on-surface-variant block text-[11px]">Capital per Cohort:</span>
+                        <span className="font-bold text-tertiary-container">{model.capitalCohort}</span>
                       </div>
                       <div>
-                        <span className="text-outline block text-[11px]">Connectivity Need:</span>
+                        <span className="text-on-surface-variant block text-[11px]">Connectivity Need:</span>
                         <span className="font-bold text-primary">{model.connectivity}</span>
                       </div>
                       <div>
-                        <span className="text-outline block text-[11px]">Safety Profile:</span>
+                        <span className="text-on-surface-variant block text-[11px]">Safety Profile:</span>
                         <span className="font-bold text-secondary">{model.safetyProfile}</span>
                       </div>
                     </div>
 
                     <div className="pt-1">
-                      <span className="text-[11px] text-outline font-semibold uppercase block mb-1.5">
+                      <span className="text-[11px] text-on-surface-variant font-semibold uppercase block mb-1.5">
                         Core Competencies Taught:
                       </span>
                       <div className="flex flex-wrap gap-1.5">
@@ -415,7 +434,7 @@ export default function ProgramsView({
                         setSelectedCalcModelCode(model.code);
                         setActiveTab('calculator');
                       }}
-                      className="text-xs font-bold text-teal-accent hover:underline cursor-pointer inline-flex items-center gap-1"
+                      className="text-xs font-bold text-tertiary-container hover:underline cursor-pointer inline-flex items-center gap-1"
                     >
                       <span className="material-symbols-outlined text-sm">calculate</span>
                       <span>Simulate Cohort</span>
@@ -456,7 +475,7 @@ export default function ProgramsView({
                   key={lvl.level}
                   type="button"
                   onClick={() => setActiveLadderLevel(lvl.level)}
-                  className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
+                  className={`p-4 rounded-2xl border text-start transition-all cursor-pointer ${
                     activeLadderLevel === lvl.level
                       ? 'bg-primary text-white border-primary shadow-md'
                       : 'bg-surface-crisp border-muted-border text-primary hover:bg-surface-container'
@@ -468,9 +487,9 @@ export default function ProgramsView({
                       {lvl.duration}
                     </span>
                   </div>
-                  <h4 className="text-xs font-bold leading-snug line-clamp-2">
-                    {lvl.title.split('&')[0]}
-                  </h4>
+                  <h3 className="text-xs font-bold leading-snug line-clamp-2">
+                    {lvl.title}
+                  </h3>
                 </button>
               ))}
             </div>
@@ -493,7 +512,7 @@ export default function ProgramsView({
                         <span className="px-3 py-1 rounded-full bg-secondary-fixed text-primary font-mono text-xs font-bold">
                           LEVEL {currentLvl.level} • {currentLvl.duration}
                         </span>
-                        <span className="text-xs text-teal-accent font-semibold">
+                        <span className="text-xs text-tertiary-container font-semibold">
                           {currentLvl.badge}
                         </span>
                       </div>
@@ -505,14 +524,14 @@ export default function ProgramsView({
                       </p>
                     </div>
 
-                    <div className="p-3.5 rounded-2xl bg-surface-container text-right sm:text-left border border-muted-border">
-                      <span className="text-[11px] text-outline block">Safety Rating</span>
-                      <span className="text-xs font-bold text-teal-accent">{currentLvl.safetyScore}</span>
+                    <div className="p-3.5 rounded-2xl bg-surface-container text-end sm:text-start border border-muted-border">
+                      <span className="text-[11px] text-on-surface-variant block">Safety Rating</span>
+                      <span className="text-xs font-bold text-tertiary-container">{currentLvl.safetyScore}</span>
                     </div>
                   </div>
 
                   <div className="space-y-3">
-                    <h4 className="text-xs font-bold uppercase tracking-wider text-outline">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-on-surface-variant">
                       Curriculum Scope & Operational Objectives:
                     </h4>
                     <p className="text-sm text-on-surface-variant leading-relaxed">
@@ -521,7 +540,7 @@ export default function ProgramsView({
                   </div>
 
                   <div>
-                    <h4 className="text-xs font-bold uppercase tracking-wider text-outline mb-2">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-on-surface-variant mb-2">
                       Tools & Workstations Mastered:
                     </h4>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -549,7 +568,7 @@ export default function ProgramsView({
                       onClick={onOpenJoin}
                       className="px-5 py-2.5 rounded-full bg-primary hover:bg-secondary text-white text-xs font-bold shadow-md transition-colors cursor-pointer"
                     >
-                      Enroll in Cohort VI
+                      Request cohort enrolment
                     </button>
                   </div>
                 </motion.div>
@@ -562,14 +581,14 @@ export default function ProgramsView({
         {activeTab === 'calculator' && (
           <div className="max-w-4xl mx-auto space-y-8">
             <div className="text-center space-y-3">
-              <span className="text-xs uppercase tracking-widest text-teal-accent font-bold">
+              <span className="text-xs uppercase tracking-widest text-tertiary-container font-bold">
                 Interactive Donor & Ally Modeling Tool
               </span>
               <h2 className="font-headline-lg text-2xl sm:text-3xl font-bold text-primary">
                 Sponsor an Autonomous Cohort
               </h2>
               <p className="text-xs sm:text-sm text-on-surface-variant max-w-xl mx-auto">
-                Customize your impact. Select your cohort size and preferred livelihood model to see the real-world tangible assets deployed and household income generated.
+                Select a cohort size and a livelihood pathway to see that model's sourced capital range, earning timeline, connectivity need, and safety profile.
               </p>
             </div>
 
@@ -577,12 +596,12 @@ export default function ProgramsView({
               {/* Cohort Size Selector */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold uppercase tracking-wider text-outline">
+                  <label className="text-xs font-bold uppercase tracking-wider text-on-surface-variant">
                     Step 1: Choose Cohort Size (Number of Women Supported)
                   </label>
                   <span className="text-lg font-bold text-primary">{cohortSize} Women</span>
                 </div>
-                <div className="grid grid-cols-4 gap-2.5">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                   {[10, 25, 50, 100].map((size) => (
                     <button
                       key={size}
@@ -602,7 +621,7 @@ export default function ProgramsView({
 
               {/* Livelihood Model Selector */}
               <div className="space-y-3">
-                <label className="text-xs font-bold uppercase tracking-wider text-outline block">
+                <label className="text-xs font-bold uppercase tracking-wider text-on-surface-variant block">
                   Step 2: Select Focus Livelihood Pathway
                 </label>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
@@ -611,9 +630,9 @@ export default function ProgramsView({
                       key={model.code}
                       type="button"
                       onClick={() => setSelectedCalcModelCode(model.code)}
-                      className={`p-3 rounded-2xl border text-left transition-all cursor-pointer ${
+                      className={`p-3 rounded-2xl border text-start transition-all cursor-pointer ${
                         selectedCalcModelCode === model.code
-                          ? 'bg-teal-accent text-white border-teal-accent shadow-sm'
+                          ? 'bg-teal-accent text-tertiary border-teal-accent shadow-sm'
                           : 'bg-surface-crisp border-muted-border text-primary hover:bg-surface-container'
                       }`}
                     >
@@ -626,44 +645,54 @@ export default function ProgramsView({
                 </div>
               </div>
 
-              {/* Calculated Results Card */}
+              {/* Sourced model facts. No per-woman or per-month unit cost is
+                  computed or implied — those figures were invented. */}
               <div className="p-6 rounded-3xl bg-surface-container border border-muted-border space-y-6">
-                <div className="flex items-center justify-between border-b border-muted-border pb-4">
-                  <div>
-                    <span className="text-xs text-outline block">Estimated Total Cohort Grant:</span>
-                    <span className="text-2xl sm:text-3xl font-bold text-teal-accent">
-                      ${totalBudget.toLocaleString()} USD
+                <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 border-b border-muted-border pb-4">
+                  <div className="min-w-0">
+                    <span className="text-xs text-on-surface-variant block break-words">
+                      Model {selectedCalcModel.code} · {selectedCalcModel.title}
+                    </span>
+                    <span className="text-xl sm:text-3xl font-bold text-tertiary-container break-words block">
+                      {selectedCalcModel.capitalCohort}
+                    </span>
+                    <span className="text-xs text-on-surface-variant block mt-1">
+                      Capital per cohort (model-level range)
+                    </span>
+                    <span className="text-[11px] text-on-surface-variant block mt-1">
+                      Exact cohort costing is confirmed by the fiscal sponsor before disbursement.
                     </span>
                   </div>
-                  <div className="text-right">
-                    <span className="text-xs text-outline block">Per Beneficiary Allocation:</span>
-                    <span className="text-base font-bold text-primary">${costPerWoman} / 3 Months</span>
+                  <div className="text-start sm:text-end">
+                    <span className="text-xs text-on-surface-variant block">Cohort Size</span>
+                    <span className="text-base font-bold text-primary">{cohortSize} Women</span>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
                   <div className="p-3.5 rounded-2xl bg-surface-crisp border border-muted-border">
-                    <span className="text-outline block mb-1">Solar Workstation Kits:</span>
-                    <span className="text-lg font-bold text-primary">{solarKitsCount} Units</span>
-                    <p className="text-[11px] text-outline mt-0.5">Pre-loaded offline storage & solar battery</p>
-                  </div>
-                  <div className="p-3.5 rounded-2xl bg-surface-crisp border border-muted-border">
-                    <span className="text-outline block mb-1">Est. Monthly Revenue:</span>
-                    <span className="text-lg font-bold text-secondary">
-                      ${monthlyHouseholdRevenue.toLocaleString()} / mo
+                    <span className="text-on-surface-variant block mb-1">Earning Timeline:</span>
+                    <span className="text-sm sm:text-base font-bold text-primary break-words">
+                      {selectedCalcModel.incomeTimeline}
                     </span>
-                    <p className="text-[11px] text-outline mt-0.5">Direct sustainable household income</p>
                   </div>
                   <div className="p-3.5 rounded-2xl bg-surface-crisp border border-muted-border">
-                    <span className="text-outline block mb-1">Safety & Mentorship:</span>
-                    <span className="text-lg font-bold text-primary">1:1 Diaspora Pair</span>
-                    <p className="text-[11px] text-outline mt-0.5">Encrypted isolated weekly reviews</p>
+                    <span className="text-on-surface-variant block mb-1">Connectivity Need:</span>
+                    <span className="text-sm sm:text-base font-bold text-secondary break-words">
+                      {selectedCalcModel.connectivity}
+                    </span>
+                  </div>
+                  <div className="p-3.5 rounded-2xl bg-surface-crisp border border-muted-border">
+                    <span className="text-on-surface-variant block mb-1">Safety Profile:</span>
+                    <span className="text-sm sm:text-base font-bold text-primary break-words">
+                      {selectedCalcModel.safetyProfile}
+                    </span>
                   </div>
                 </div>
 
                 <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-4">
-                  <span className="text-xs text-outline">
-                    All disbursements managed under 501(c)(3) fiscal escrow with zero administrative deduction.
+                  <span className="text-xs text-on-surface-variant">
+                    All disbursements are managed under 501(c)(3) fiscal escrow; {impactMetric('direct-capital').value} of capital reaches programs directly. {impactMetric('direct-capital').sub}.
                   </span>
                   <button
                     type="button"
@@ -671,7 +700,7 @@ export default function ProgramsView({
                     className="w-full sm:w-auto px-7 py-3.5 rounded-full bg-primary hover:bg-secondary text-white font-bold text-xs shadow-md transition-colors cursor-pointer inline-flex items-center justify-center gap-2"
                   >
                     <span className="material-symbols-outlined text-base">favorite</span>
-                    <span>Pledge This Cohort (${totalBudget.toLocaleString()})</span>
+                    <span>Pledge This Cohort</span>
                   </button>
                 </div>
               </div>

@@ -41,16 +41,17 @@ components/
 ├── Navbar.tsx / Footer.tsx / Toast.tsx
 ├── views/            # 10 views: Home, About, Programs, Donate, Stories,
 │                     #   Partners, News, Resources, Gallery, Contact
-├── modals/           # 10 modals: ProgramDetail, LeaderDetail, Document,
-│                     #   DonationConfirmation, Volunteer, Partner, Search (Cmd+K),
-│                     #   StoryReader, PledgeCertificate, Lightbox
+├── modals/           # 10 modals: ProgramDetail, LeaderDetail, Document, NewsReader,
+│                     #   Volunteer, Partner, Search (Cmd+K), StoryReader,
+│                     #   PledgeCertificate, Lightbox
 └── sections/         # Directive + shared sections: HybridDelivery, OurGoal,
                       #   SecurityPrivacy, DonorValue, ReachExplorer (see §8)
+components/BrandImage.tsx         # <img> + branded fallback for O5 placeholders — see §6
 components/LanguageSwitcher.tsx   # shared EN/دری/پښتو control — see §3.5
 lib/
-├── data.ts           # ALL content: 7 TS interfaces + 8 typed collections
+├── data.ts           # ALL content: 8 TS interfaces + 9 typed collections
 │                     # (LEADERSHIP_TEAM, LIVELIHOOD_MODELS M1–M8, PROGRAMS_DATA,
-│                     #  SUCCESS_STORIES, NEWS_STORIES, RESOURCES_DATA,
+│                     #  SUCCESS_STORIES, NEWS_STORIES, RESOURCES_DATA, DOCUMENTS,
 │                     #  PARTNERS_DATA, TRANSLATIONS en|fa|ps)
 ├── strategy.ts       # Directive content: delivery modes, goal copy, security, donor value
 └── utils.ts
@@ -58,7 +59,7 @@ lib/
 
 Facts that constrain you:
 
-- **Routing** is `currentPath` React state in `app/page.tsx` (`home | about-us | programs | donate | stories | partners | news-events | resources | gallery | contact`). No URLs per view, nothing deep-linkable. Do not add a router; the v1 migration (`app/[locale]/*` routes) is a roadmap item, not your task unless explicitly asked.
+- **Routing** is `currentPath` React state in `app/page.tsx` (`home | about-us | programs | donate | stories | partners | news-events | resources | gallery | contact`). No URLs per view, nothing deep-linkable. A nav target may carry `#section` (scroll) or `?key=value` (view intent: `news-events?cat=…`, `programs?tab=…`, `programs?program=…`), resolved by the same router. Do not add a router; the v1 migration (`app/[locale]/*` routes) is a roadmap item, not your task unless explicitly asked.
 - **i18n** is the client-side `TRANSLATIONS` dictionary with locales **`en | fa | ps`** (note: `fa`, not the spec's `fa-AF` — rename only at migration). RTL is toggled via `dir="rtl"` on the root div.
 - **Fonts** load via Google-Fonts `<link>` (Montserrat, Playfair Display, Noto Sans Arabic) — not self-hosted, no Nastaliq yet. Do not change the font pipeline casually (NFR-3/NFR-6 implications).
 - **Forms** (contact / volunteer / pledge) are **client-side simulations** (toast + receipt code, `mailto:` fallback). No delivery exists. Keep them simulations.
@@ -196,7 +197,7 @@ Duplication is the most expensive defect in this codebase: the same figure copie
 - **New content → typed data first:** extend `lib/data.ts` (interfaces + collections) or `lib/strategy.ts` (directive content), then consume it in components. No hardcoded copy that belongs in data.
 - **Search before you write (§4):** `grep` for the string, figure, or markup you are about to add. If it exists, import it or extract a shared component — never paste a second copy.
 - **New page sections → `components/sections/`** with a `variant` prop (`'full' | 'compact' | 'tiers'`) so pages share one implementation (see §8's page map — add new rows there and in `docs/12` when you place a section).
-- **New documents → `DocumentModal`'s `docData` record** plus a Footer link; keep the `category · date / author · pages` header format.
+- **New documents → the `DOCUMENTS` record in `lib/data.ts`** plus a Footer link; keep the `category · date / author · pages` header format.
 - **Styling:** Tailwind utilities with theme tokens only (§3). No new CSS files, no inline `style` colors, no new breakpoints. **Build mobile-first and check §3.5 before calling any layout change done.**
 - **Ask before:** adding dependencies, changing fonts/routing/i18n scaffolding, touching `.env*`, deleting files, or resolving a `PLACEHOLDER`/open item.
 - **Git authorship:** never invent a commit author. Use the identity already configured (`git config user.name` / `git config user.email`) exactly as-is — no `-c user.name=…` overrides, no `@local` addresses. If none is configured, stop and ask the user instead of committing.

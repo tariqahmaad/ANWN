@@ -2,6 +2,8 @@
 
 import React, { useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import { useModalA11y } from '@/lib/useModalA11y';
+import BrandImage from '@/components/BrandImage';
 
 export interface GalleryItem {
   id: string;
@@ -27,10 +29,14 @@ export default function LightboxModal({
   onClose,
   onNavigate,
 }: LightboxModalProps) {
+  const panelRef = useModalA11y<HTMLDivElement>({
+    open: Boolean(item),
+    onClose,
+  });
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (!item) return;
-      if (e.key === 'Escape') onClose();
       if (e.key === 'ArrowRight') {
         const idx = items.findIndex((i) => i.id === item.id);
         if (idx < items.length - 1) onNavigate(items[idx + 1]);
@@ -42,7 +48,7 @@ export default function LightboxModal({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [item, items, onClose, onNavigate]);
+  }, [item, items, onNavigate]);
 
   if (!item) return null;
 
@@ -60,6 +66,11 @@ export default function LightboxModal({
         />
 
         <motion.div
+          ref={panelRef}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="lightbox-title"
+          tabIndex={-1}
           initial={{ opacity: 0, scale: 0.92 }}
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0, scale: 0.92 }}
@@ -72,22 +83,23 @@ export default function LightboxModal({
               <span className="px-2.5 py-1 rounded-full bg-secondary-fixed text-primary text-xs font-bold">
                 {item.province}
               </span>
-              <span className="text-xs text-outline font-medium">
+              <span className="text-xs text-on-surface-variant font-medium">
                 Photo {currentIndex + 1} of {items.length}
               </span>
             </div>
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-lg bg-surface border border-muted-border text-outline hover:text-primary transition-colors cursor-pointer"
+              aria-label="Close dialog"
+              className="h-11 w-11 flex items-center justify-center rounded-lg bg-surface border border-muted-border text-on-surface-variant hover:text-primary transition-colors cursor-pointer"
             >
-              <span className="material-symbols-outlined text-xl">close</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-xl">close</span>
             </button>
           </div>
 
           {/* Image Canvas with Nav Arrows */}
           <div className="relative flex-1 bg-black/95 flex items-center justify-center overflow-hidden min-h-[320px] max-h-[60vh]">
-            <img
+            <BrandImage
               src={item.image}
               alt={item.title}
               className="max-h-full max-w-full object-contain"
@@ -99,9 +111,10 @@ export default function LightboxModal({
               <button
                 type="button"
                 onClick={() => onNavigate(items[currentIndex - 1])}
+                aria-label="Previous photo"
                 className="absolute left-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/20 hover:bg-white/40 text-white backdrop-blur-md flex items-center justify-center transition-colors cursor-pointer"
               >
-                <span className="material-symbols-outlined text-2xl">arrow_back</span>
+                <span aria-hidden="true" className="material-symbols-outlined text-2xl">arrow_back</span>
               </button>
             )}
 
@@ -110,9 +123,10 @@ export default function LightboxModal({
               <button
                 type="button"
                 onClick={() => onNavigate(items[currentIndex + 1])}
+                aria-label="Next photo"
                 className="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/20 hover:bg-white/40 text-white backdrop-blur-md flex items-center justify-center transition-colors cursor-pointer"
               >
-                <span className="material-symbols-outlined text-2xl">arrow_forward</span>
+                <span aria-hidden="true" className="material-symbols-outlined text-2xl">arrow_forward</span>
               </button>
             )}
           </div>
@@ -120,10 +134,10 @@ export default function LightboxModal({
           {/* Caption & Safety Details */}
           <div className="p-6 bg-surface-crisp border-t border-muted-border space-y-2 shrink-0">
             <div className="flex items-center justify-between">
-              <h3 className="font-serif text-lg sm:text-xl font-bold text-primary">
+              <h3 id="lightbox-title" className="font-serif text-lg sm:text-xl font-bold text-primary">
                 {item.title}
               </h3>
-              <span className="text-xs text-outline">{item.date}</span>
+              <span className="text-xs text-on-surface-variant">{item.date}</span>
             </div>
             <p className="text-xs sm:text-sm text-on-surface-variant leading-relaxed">
               {item.caption}
@@ -133,9 +147,9 @@ export default function LightboxModal({
                 {item.captionDari}
               </p>
             )}
-            <div className="pt-2 flex items-center gap-1.5 text-[11px] text-outline border-t border-muted-border/60">
-              <span className="material-symbols-outlined text-teal text-sm">verified_user</span>
-              <span>EXIF metadata stripped and consent verified for protective publication.</span>
+            <div className="pt-2 flex items-center gap-1.5 text-[11px] text-on-surface-variant border-t border-muted-border/60">
+              <span aria-hidden="true" className="material-symbols-outlined text-tertiary-container text-sm">verified_user</span>
+              <span>Illustrative imagery. Captions use province-level locations only.</span>
             </div>
           </div>
         </motion.div>

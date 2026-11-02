@@ -69,111 +69,177 @@
   html {
     scroll-behavior: smooth;
     font-family: var(--font-sans);
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
   }
   body {
     background-color: var(--color-background);
     color: var(--color-on-surface);
   }
+  ::selection {
+    background-color: var(--color-secondary-fixed);
+    color: var(--color-primary);
+  }
 }
 
-/* Custom Typography Utilities from Specification */
-.font-display-hero {
-  font-family: var(--font-serif);
-  font-size: 48px;
-  line-height: 58px;
-  letter-spacing: -0.01em;
-  font-weight: 700;
+/* Brand gradients (AGENTS §3.2, verbatim from docs/05 §1).
+   Two named fills only — banners use the plume, metrics/progress use the
+   branch. Components reference these classes instead of re-typing hexes. */
+.bg-feather-plume {
+  background-image: linear-gradient(135deg, #3c157b 0%, #7b4bd2 55%, #8b5cf6 100%);
 }
-@media (max-width: 640px) {
+.bg-feather-plume-cta {
+  background-image: linear-gradient(135deg, #3c157b 0%, #7b4bd2 100%);
+}
+.bg-branch-hope {
+  background-image: linear-gradient(135deg, #0b8a8f 0%, #14b8a6 60%, #79c9c7 100%);
+}
+
+/* RTL typography (NFR-3 / docs/05 §2).
+   Arabic-script faces replace the Latin display/body stack; line-height opens
+   to 1.6 so diacritics are not clipped, and Latin tracking (which breaks
+   cursive joining) is reset. Uppercase is a no-op in Arabic script. */
+[dir='rtl'] {
+  --font-sans: var(--font-arabic), 'Noto Sans Arabic', 'Segoe UI', sans-serif;
+  --font-serif: var(--font-arabic), 'Noto Sans Arabic', Georgia, serif;
+}
+[dir='rtl'] :is(.font-display-hero, .font-headline-lg, .font-headline-md, .font-headline-sm, .font-stat-counter) {
+  line-height: 1.6;
+  letter-spacing: 0;
+}
+[dir='rtl'] [class*='font-label-'] {
+  letter-spacing: 0;
+  text-transform: none;
+}
+/* Latin tracking utilities are authored for the English headings; Arabic
+   script is cursive, so extra tracking breaks joining. */
+[dir='rtl'] :is(.tracking-wide, .tracking-wider, .tracking-widest) {
+  letter-spacing: 0;
+}
+[dir='rtl'] .font-display-hero {
+  padding-block: 0.08em;
+}
+
+/* Motion is decoration, never information (NFR-20 / FR-20).
+   Framer-driven loops are gated in components; this covers CSS transitions
+   and smooth scrolling for anyone who asked the OS to reduce motion. */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Typography utilities from the design specification.
+   These live in the `components` layer (not unlayered) so Tailwind size
+   utilities such as `text-3xl md:text-5xl` can still override them — an
+   unlayered rule silently defeated every authored responsive type override. */
+@layer components {
   .font-display-hero {
-    font-size: 32px;
-    line-height: 40px;
+    font-family: var(--font-serif);
+    font-size: 48px;
+    line-height: 58px;
+    letter-spacing: -0.01em;
+    font-weight: 700;
   }
-}
+  @media (max-width: 640px) {
+    .font-display-hero {
+      font-size: 32px;
+      line-height: 40px;
+    }
+  }
 
-.font-headline-lg {
-  font-family: var(--font-serif);
-  font-size: 36px;
-  line-height: 44px;
-  font-weight: 700;
-}
-@media (max-width: 640px) {
   .font-headline-lg {
-    font-size: 26px;
-    line-height: 34px;
+    font-family: var(--font-serif);
+    font-size: 36px;
+    line-height: 44px;
+    font-weight: 700;
   }
-}
+  @media (max-width: 640px) {
+    .font-headline-lg {
+      font-size: 26px;
+      line-height: 34px;
+    }
+  }
 
-.font-headline-md {
-  font-family: var(--font-serif);
-  font-size: 24px;
-  line-height: 32px;
-  font-weight: 600;
-}
+  .font-headline-md {
+    font-family: var(--font-serif);
+    font-size: 24px;
+    line-height: 32px;
+    font-weight: 600;
+  }
 
-.font-headline-sm {
-  font-family: var(--font-serif);
-  font-size: 20px;
-  line-height: 28px;
-  font-weight: 600;
-}
+  .font-headline-sm {
+    font-family: var(--font-serif);
+    font-size: 20px;
+    line-height: 28px;
+    font-weight: 600;
+  }
 
-.font-stat-counter {
-  font-family: var(--font-sans);
-  font-size: 36px;
-  line-height: 44px;
-  letter-spacing: 0.02em;
-  font-weight: 700;
-}
+  .font-stat-counter {
+    font-family: var(--font-sans);
+    font-size: 36px;
+    line-height: 44px;
+    letter-spacing: 0.02em;
+    font-weight: 700;
+  }
 
-.font-body-lg {
-  font-family: var(--font-sans);
-  font-size: 18px;
-  line-height: 28px;
-  font-weight: 400;
-}
+  .font-body-lg {
+    font-family: var(--font-sans);
+    font-size: 18px;
+    line-height: 28px;
+    font-weight: 400;
+  }
 
-.font-body-md {
-  font-family: var(--font-sans);
-  font-size: 15px;
-  line-height: 24px;
-  font-weight: 400;
-}
+  .font-body-md {
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 24px;
+    font-weight: 400;
+  }
 
-.font-body-sm {
-  font-family: var(--font-sans);
-  font-size: 13px;
-  line-height: 20px;
-  font-weight: 400;
-}
+  .font-body-sm {
+    font-family: var(--font-sans);
+    font-size: 13px;
+    line-height: 20px;
+    font-weight: 400;
+  }
 
-.font-label-md {
-  font-family: var(--font-sans);
-  font-size: 14px;
-  line-height: 20px;
-  letter-spacing: 0.04em;
-  font-weight: 600;
-}
+  .font-label-md {
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 20px;
+    letter-spacing: 0.04em;
+    font-weight: 600;
+  }
 
-.font-label-sm {
-  font-family: var(--font-sans);
-  font-size: 12px;
-  line-height: 16px;
-  letter-spacing: 0.06em;
-  font-weight: 600;
+  .font-label-sm {
+    font-family: var(--font-sans);
+    font-size: 12px;
+    line-height: 16px;
+    letter-spacing: 0.06em;
+    font-weight: 600;
+  }
 }
 
 /* Material Symbols Outlined settings.
    The FOUT guards (`flex-shrink`, `max-width`, `overflow`) are load-bearing:
-   the font loads with `display=swap`, so before it arrives the browser renders
-   the ligature word ("diversity_3", "favorite", …) in a fallback font. Without
-   the clip that word is far wider than the icon and blows up every flex row
-   it sits in. Once loaded the glyph fits in 1em, so the clip is a no-op. */
+   the font loads with `display=block`, so before it arrives the browser renders
+   the ligature word ("diversity_3", "favorite", …). Without the clip that word
+   is far wider than the icon and blows up every flex row it sits in.
+   The default 24px size lives in the base layer so per-icon `text-[15px]`
+   utilities can finally override it. */
 .material-symbols-outlined {
   font-family: var(--font-symbols), 'Material Symbols Outlined';
   font-weight: normal;
   font-style: normal;
-  font-size: 24px;
   line-height: 1;
   letter-spacing: normal;
   text-transform: none;
@@ -186,4 +252,9 @@
   max-width: 1.5em;
   overflow: hidden;
   vertical-align: middle;
+}
+@layer base {
+  .material-symbols-outlined {
+    font-size: 24px;
+  }
 }

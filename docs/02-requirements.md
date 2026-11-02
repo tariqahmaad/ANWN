@@ -250,10 +250,10 @@ Full analysis, roles, and workflow in [11-admin-backend.md](11-admin-backend.md)
 |----|--------|------|
 | NFR-1 | ❌ | No budgets measured; remote placeholder images; `next/image` pipeline is v1 work |
 | NFR-2 | ❌ | No axe/keyboard/contrast audit run |
-| NFR-3 | 🟡 | 3 locales + RTL `dir` toggle ✅; **gaps:** codes are `en/fa/ps` (spec: `fa-AF`), no Nastaliq, fonts via Google-Fonts `<link>` (not self-hosted), bidi isolation unverified |
-| NFR-4 | ❌ | Single title/meta for the whole app; no hreflang, sitemap, robots, JSON-LD |
-| NFR-5 | ❌ | No security headers/CSP; no audit in CI |
-| NFR-6 | 🟡 | No cookies/tracking ✅; **watch:** Google-Fonts + picsum are third-party requests — self-host fonts and media at migration |
+| NFR-3 | 🟡 | 3 locales + RTL ✅; `document.documentElement.lang`/`dir` synced on switch ✅; fonts self-hosted via `next/font` + vendored icon woff2 ✅; **gaps:** codes are `en/fa/ps` (spec: `fa-AF`), no Nastaliq, bidi isolation unverified |
+| NFR-4 | ❌ | Single title/meta for the whole app; a `robots` meta + favicon/metadataBase exist, but no hreflang, `robots.txt`, sitemap or JSON-LD |
+| NFR-5 | 🟡 | Baseline security headers now emitted by `next.config.ts` (`nosniff`, referrer policy, permissions policy; production-only `X-Frame-Options`, COOP and HSTS) ✅; **gaps:** no CSP yet, no audit in CI |
+| NFR-6 | 🟡 | No cookies/tracking ✅; fonts self-hosted (no Google-Fonts round-trip) ✅; **watch:** `picsum`/`lh3` placeholder imagery is still a third-party request — self-host media at migration (O5) |
 | NFR-7, NFR-8 | 🟡 | Evergreen-browser React app; no graceful-degradation or backup policy stated |
 | NFR-9 | 🟡 | Content = one typed TS file (easy to edit, type-checked) but no zod schema validation at build |
 | NFR-10 | 🟡* | Tailwind v4 `@theme` token layer present; full DESIGN.md fidelity pass is v1 work ([05](05-design-system.md)) |

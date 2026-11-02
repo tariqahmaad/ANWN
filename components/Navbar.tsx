@@ -5,9 +5,12 @@ import Image from 'next/image';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { TRANSLATIONS } from '@/lib/data';
 import LanguageSwitcher from '@/components/LanguageSwitcher';
+import { useModalA11y } from '@/lib/useModalA11y';
 
 interface NavbarProps {
   currentPath: string;
+  /** Exact target last requested (may carry `?intent` or `#section`). */
+  activeTarget?: string;
   onNavigate: (path: string) => void;
   lang: 'en' | 'fa' | 'ps';
   onLangChange: (lang: 'en' | 'fa' | 'ps') => void;
@@ -36,46 +39,48 @@ type MenuEntry =
   | { kind: 'link'; id: string; label: string }
   | { kind: 'group'; id: 'about' | 'programs' | 'news'; label: string };
 
+const GROUP_TARGETS = {
+  about: 'about-us',
+  programs: 'programs',
+  news: 'news-events',
+} as const;
+
+type GroupKey = keyof typeof GROUP_TARGETS;
+
 /**
- * Single source of truth for the menu's sub-items (§4 reuse law).
- * The desktop hover dropdowns AND the mobile expand/collapse drawer both
- * render from this — never duplicate a label across the two.
+ * One recipe for all desktop nav buttons (§4.6 — the class-string was
+ * duplicated 8×, so the bar's fit could not be tuned in a single place).
+ * `whitespace-nowrap` keeps a label like "News & Events" from breaking across
+ * two lines. Padding stays `px-2` on purpose: the row lives inside
+ * `max-w-7xl` + `px-12`, so content is capped at 1184px and the wider
+ * Dari/Pashto labels leave no room for roomier padding.
  */
-const MENU_GROUPS: Record<'about' | 'programs' | 'news', NavGroup> = {
-  about: {
-    target: 'about-us',
-    width: 'w-52',
-    children: [
-      { label: 'Who We Are', target: 'about-us', strong: true },
-      { label: 'Our Journey (2016–2024)', target: 'about-us' },
-      { label: 'Success Stories', target: 'stories', strong: true, badge: { text: 'Verified', tone: 'teal' } },
-    ],
-  },
-  programs: {
-    target: 'programs',
-    width: 'w-64',
-    children: [
-      { label: 'All Civic Initiatives', target: 'programs', strong: true },
-      { label: 'Women in Leadership Fellowship', target: 'programs' },
-      { label: '4-Level Digital Literacy Ladder', target: 'programs' },
-      {
-        label: 'Track 2: Livelihood Models (M1–M8)',
-        target: 'programs',
-        strong: true,
-        badge: { text: 'Doc 10', tone: 'primary' },
-      },
-    ],
-  },
-  news: {
-    target: 'news-events',
-    width: 'w-52',
-    children: [
-      { label: 'All Dispatches & News', target: 'news-events', strong: true },
-      { label: 'Field Milestones & Events', target: 'news-events' },
-      { label: 'Policy Dossiers', target: 'news-events' },
-    ],
-  },
-};
+const navBtn = (isActive: boolean) =>
+  `relative isolate flex items-center gap-0.5 whitespace-nowrap px-2 py-2 font-label-sm rounded-lg transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary ${
+    isActive
+      ? 'text-primary'
+      : 'text-on-surface-variant hover:text-primary hover:bg-surface-container/70'
+  }`;
+
+/**
+ * One pill shared by every desktop nav item (`layoutId`), so the active state
+ * glides between sections instead of each button painting its own fill. The
+ * weight never changes (the bar keeps `font-label-sm`'s 600), which means the
+ * row no longer re-measures — and the brand/actions no longer nudge — every
+ * time the page changes.
+ */
+function NavActivePill({ active }: { active: boolean }) {
+  const reduceMotion = useReducedMotion();
+  if (!active) return null;
+  return (
+    <motion.span
+      aria-hidden="true"
+      layoutId="nav-active-pill"
+      className="absolute inset-0 -z-10 rounded-lg bg-surface-container"
+      transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 36 }}
+    />
+  );
+}
 
 function ChildBadge({ badge }: { badge: NavChild['badge'] }) {
   if (!badge) return null;
@@ -90,23 +95,204 @@ function ChildBadge({ badge }: { badge: NavChild['badge'] }) {
   );
 }
 
-/**
- * One recipe for all seven desktop nav buttons (§4.6 — this class-string was
- * duplicated 8×, so the bar's fit could not be tuned in a single place).
- * `whitespace-nowrap` keeps a label like "News & Events" from breaking across
- * two lines. Padding stays `px-1.5` at every width on purpose: the row lives
- * inside `max-w-7xl` + `px-12`, so content is capped at 1184px and the wider
- * Dari/Pashto labels leave no room for roomier padding.
- */
-const navBtn = (isActive: boolean) =>
-  `flex items-center gap-0.5 whitespace-nowrap px-1.5 py-2 font-label-md text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
-    isActive
-      ? 'bg-surface-container text-primary font-bold'
-      : 'text-on-surface-variant hover:text-primary hover:bg-surface-container'
-  }`;
+/** Desktop hover/focus dropdown — one implementation for all three groups. */
+function NavDropdown({
+  groupKey,
+  group,
+  isActive,
+  isCurrentPage,
+  isOpen,
+  onOpen,
+  onClose,
+  onNavigate,
+  activeTarget,
+  label,
+}: {
+  groupKey: GroupKey;
+  group: NavGroup;
+  isActive: boolean;
+  isCurrentPage: boolean;
+  isOpen: boolean;
+  onOpen: () => void;
+  onClose: () => void;
+  onNavigate: (path: string) => void;
+  activeTarget: string;
+  label: string;
+}) {
+  const triggerRef = React.useRef<HTMLButtonElement>(null);
+  const wrapperRef = React.useRef<HTMLDivElement>(null);
+  const panelRef = React.useRef<HTMLDivElement>(null);
+  const openTimer = React.useRef<number | null>(null);
+  const closeTimer = React.useRef<number | null>(null);
+  const suppressFocusOpen = React.useRef(false);
+  const reduceMotion = useReducedMotion();
+  const panelId = `nav-dropdown-${groupKey}`;
+
+  const clearTimer = (timer: { current: number | null }) => {
+    if (timer.current !== null) {
+      window.clearTimeout(timer.current);
+      timer.current = null;
+    }
+  };
+
+  // Hover intent: a short open delay stops menus flashing while the pointer
+  // sweeps the bar, and a short close delay lets the pointer cross the bar's
+  // bottom edge into the panel without it vanishing. Focus is handled
+  // separately and never waits.
+  const scheduleOpen = () => {
+    clearTimer(closeTimer);
+    clearTimer(openTimer);
+    if (isOpen) return;
+    openTimer.current = window.setTimeout(onOpen, 60);
+  };
+  const scheduleClose = () => {
+    clearTimer(openTimer);
+    clearTimer(closeTimer);
+    if (wrapperRef.current?.contains(document.activeElement)) return;
+    closeTimer.current = window.setTimeout(onClose, 140);
+  };
+
+  React.useEffect(
+    () => () => {
+      clearTimer(openTimer);
+      clearTimer(closeTimer);
+    },
+    []
+  );
+
+  const focusPanelItem = (edge: 'first' | 'last') => {
+    const items = panelRef.current?.querySelectorAll<HTMLButtonElement>('button');
+    if (!items || items.length === 0) return;
+    (edge === 'first' ? items[0] : items[items.length - 1])?.focus();
+  };
+
+  const handleTriggerKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    event.preventDefault();
+    onOpen();
+    const edge = event.key === 'ArrowDown' ? 'first' : 'last';
+    window.requestAnimationFrame(() => focusPanelItem(edge));
+  };
+
+  const handlePanelKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const items = panelRef.current?.querySelectorAll<HTMLButtonElement>('button');
+    if (!items || items.length === 0) return;
+    const list = Array.from(items);
+    const currentIndex = list.indexOf(document.activeElement as HTMLButtonElement);
+
+    let nextIndex: number | null = null;
+    if (event.key === 'ArrowDown') nextIndex = currentIndex < 0 ? 0 : (currentIndex + 1) % list.length;
+    else if (event.key === 'ArrowUp') nextIndex = currentIndex <= 0 ? list.length - 1 : currentIndex - 1;
+    else if (event.key === 'Home') nextIndex = 0;
+    else if (event.key === 'End') nextIndex = list.length - 1;
+
+    if (nextIndex === null) return;
+    event.preventDefault();
+    list[nextIndex]?.focus();
+  };
+
+  return (
+    <div
+      ref={wrapperRef}
+      className="relative flex items-center self-stretch"
+      onPointerEnter={(event) => {
+        if (event.pointerType === 'mouse') scheduleOpen();
+      }}
+      onPointerLeave={(event) => {
+        if (event.pointerType === 'mouse') scheduleClose();
+      }}
+      onFocus={() => {
+        clearTimer(openTimer);
+        clearTimer(closeTimer);
+        // Returning focus to the trigger after Escape must not immediately
+        // re-open the panel it was just dismissed from.
+        if (suppressFocusOpen.current) {
+          suppressFocusOpen.current = false;
+          return;
+        }
+        onOpen();
+      }}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) onClose();
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && isOpen) {
+          event.preventDefault();
+          clearTimer(openTimer);
+          clearTimer(closeTimer);
+          onClose();
+          if (document.activeElement !== triggerRef.current) {
+            suppressFocusOpen.current = true;
+            triggerRef.current?.focus();
+          }
+        }
+      }}
+    >
+      <button
+        ref={triggerRef}
+        type="button"
+        onClick={() => onNavigate(group.target)}
+        onKeyDown={handleTriggerKeyDown}
+        className={navBtn(isActive)}
+        aria-current={isCurrentPage ? 'page' : undefined}
+        aria-expanded={isOpen}
+        aria-controls={panelId}
+      >
+        <NavActivePill active={isActive} />
+        <span>{label}</span>
+        <span
+          aria-hidden="true"
+          className={`material-symbols-outlined text-[15px] transition-transform duration-200 ${
+            isOpen ? 'rotate-180' : ''
+          }`}
+        >
+          expand_more
+        </span>
+      </button>
+
+      <AnimatePresence>
+        {isOpen && (
+          <motion.div
+            ref={panelRef}
+            id={panelId}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 8 }}
+            transition={{ duration: reduceMotion ? 0 : 0.15 }}
+            onKeyDown={handlePanelKeyDown}
+            className={`absolute top-full start-0 ${group.width} bg-surface-crisp rounded-2xl shadow-xl border border-muted-border p-2 z-50`}
+          >
+            {group.children.map((child) => {
+              const childActive = activeTarget === child.target;
+              return (
+                <button
+                  type="button"
+                  key={child.label}
+                  onClick={() => onNavigate(child.target)}
+                  aria-current={childActive ? 'true' : undefined}
+                  className={`w-full text-start px-3 py-2.5 rounded-xl text-xs transition-colors block cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary ${
+                    childActive
+                      ? 'bg-surface-container text-primary font-semibold'
+                      : child.strong
+                        ? 'font-semibold text-primary hover:bg-surface-container'
+                        : 'text-on-surface-variant hover:bg-surface-container hover:text-primary'
+                  } ${child.badge ? 'flex items-center justify-between gap-2' : ''}`}
+                >
+                  <span>{child.label}</span>
+                  {child.badge && <ChildBadge badge={child.badge} />}
+                </button>
+              );
+            })}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
 
 export default function Navbar({
   currentPath,
+  activeTarget = currentPath,
   onNavigate,
   lang,
   onLangChange,
@@ -115,10 +301,85 @@ export default function Navbar({
   onOpenSearch,
 }: NavbarProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
+  const [activeDropdown, setActiveDropdown] = useState<GroupKey | null>(null);
   const [expandedGroups, setExpandedGroups] = useState<string[]>([]);
+  const [scrolled, setScrolled] = useState(false);
   const reduceMotion = useReducedMotion();
-  const t = TRANSLATIONS[lang] || TRANSLATIONS.en;
+  const t = TRANSLATIONS[lang];
+
+  // FR-5 / docs/05 header L3: the bar is calm over the top of the page and
+  // turns frosted + elevated only once content is sliding underneath it.
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  // The drawer is CSS-hidden at xl, so growing past that breakpoint while it
+  // is open would leave the focus trap and body-scroll lock alive behind a
+  // panel nobody can see. Close it (and any open dropdown) on the crossing.
+  useEffect(() => {
+    const desktop = window.matchMedia('(min-width: 1280px)');
+    const onChange = () => {
+      setMobileMenuOpen(false);
+      setActiveDropdown(null);
+    };
+    desktop.addEventListener('change', onChange);
+    return () => desktop.removeEventListener('change', onChange);
+  }, []);
+
+  // The drawer behaves as an accessible dialog: Esc closes, focus is trapped
+  // while open, the page behind it cannot scroll, and focus returns to the
+  // toggle on close (NFR-2 / AGENTS §6.5).
+  const drawerRef = useModalA11y<HTMLDivElement>({
+    open: mobileMenuOpen,
+    onClose: () => setMobileMenuOpen(false),
+  });
+
+  // Sub-items are localized with the rest of the chrome. Labels come from the
+  // same three-locale dictionary, so the desktop dropdown and the mobile
+  // drawer can never drift (§4).
+  const MENU_GROUPS: Record<GroupKey, NavGroup> = {
+    about: {
+      target: GROUP_TARGETS.about,
+      width: 'w-52',
+      children: [
+        { label: t.subWhoWeAre, target: 'about-us', strong: true },
+        { label: t.subJourney, target: 'about-us#roadmap' },
+        {
+          label: t.subSuccessStories,
+          target: 'stories',
+          strong: true,
+          badge: { text: t.badgeVerified, tone: 'teal' },
+        },
+      ],
+    },
+    programs: {
+      target: GROUP_TARGETS.programs,
+      width: 'w-64',
+      children: [
+        { label: t.subAllPrograms, target: 'programs', strong: true },
+        { label: t.subLeadership, target: 'programs?program=women-in-leadership' },
+        { label: t.subDigitalLadder, target: 'programs?tab=ladder' },
+        {
+          label: t.subLivelihoods,
+          target: 'programs?tab=livelihoods',
+          strong: true,
+          badge: { text: t.badgeDoc10, tone: 'primary' },
+        },
+      ],
+    },
+    news: {
+      target: GROUP_TARGETS.news,
+      width: 'w-52',
+      children: [
+        { label: t.subAllNews, target: 'news-events', strong: true },
+        { label: t.subMilestones, target: 'news-events?cat=events' },
+        { label: t.subDossiers, target: 'news-events?cat=policy-dossier' },
+      ],
+    },
+  };
 
   // The drawer is a deliberate superset of the desktop bar: the same seven
   // top-bar entries, plus Partners, which the desktop bar keeps in the footer
@@ -142,46 +403,63 @@ export default function Navbar({
   // Land on a page → its section's sub-headers are already open (adds only, so a
   // manual collapse on the same page is respected).
   useEffect(() => {
-    const match = (Object.keys(MENU_GROUPS) as (keyof typeof MENU_GROUPS)[]).find(
-      (key) => MENU_GROUPS[key].target === currentPath
+    const match = (Object.keys(GROUP_TARGETS) as GroupKey[]).find(
+      (key) => GROUP_TARGETS[key] === currentPath
     );
     if (match) {
       setExpandedGroups((prev) => (prev.includes(match) ? prev : [...prev, match]));
     }
   }, [currentPath]);
 
+  // Scrolling belongs to the page (it knows about `path#section` targets), so
+  // this only closes the menus it opened — no second scroll pass here.
   const handleNavClick = (id: string) => {
     onNavigate(id);
     setMobileMenuOpen(false);
     setActiveDropdown(null);
     setExpandedGroups([]);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-50">
+    <header className="fixed top-0 start-0 end-0 z-50">
       {/* Top Utility Ribbon */}
-      <div className="bg-primary text-surface-container border-b border-primary-container">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-12 h-10 flex flex-nowrap items-center justify-between gap-3 font-label-sm text-[12px]">
+      <div className="bg-primary text-surface-container border-b border-primary-container h-10">
+        {/* The utility ribbon is deliberately pinned to LTR: the language
+            switcher must stay in the same physical spot (far right) when the
+            page switches to Dari/Pashto, instead of jumping to the left edge
+            as a mirrored RTL row would. Page content and the main nav still
+            mirror normally. */}
+        <div dir="ltr" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-12 h-full flex flex-nowrap items-center justify-between gap-2 font-label-sm text-[12px]">
           {/* Contact Details */}
-          <div className="flex min-w-0 items-center gap-4 sm:gap-6">
+          <div className="flex min-w-0 items-center gap-3 sm:gap-6">
             <a
-              className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-surface-container-high hover:text-surface transition-colors"
+              className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-surface-container-high hover:text-surface transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-surface-crisp"
               href="tel:+93700123456"
-              title="Call Kabul Headquarters"
+              title={`${t.callLabel}: ${t.callUs}`}
+              aria-label={`${t.callLabel}: ${t.callUs}`}
             >
-              <span className="material-symbols-outlined text-[15px] text-mint-soft">call</span>
-              <span className="hidden sm:inline">{t.callUs}</span>
-              <span className="sm:hidden">Hotline</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-[15px] text-mint-soft">
+                call
+              </span>
+              <span className="truncate tabular-nums" dir="ltr">
+                {t.callUs}
+              </span>
             </a>
-            <span className="hidden sm:inline text-primary-fixed-dim/40">|</span>
+            <span aria-hidden="true" className="hidden sm:inline text-primary-fixed-dim/40">
+              |
+            </span>
             <a
-              className="hidden sm:flex shrink-0 items-center gap-1.5 whitespace-nowrap text-surface-container-high hover:text-surface transition-colors"
+              className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-primary-container hover:text-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-surface-crisp sm:flex sm:h-auto sm:w-auto sm:justify-start sm:gap-1.5 sm:whitespace-nowrap sm:text-surface-container-high"
               href="mailto:info@anwn.af"
-              title="Official Institutional Inquiries"
+              title={`${t.emailLabel}: ${t.emailUs}`}
+              aria-label={`${t.emailLabel}: ${t.emailUs}`}
             >
-              <span className="material-symbols-outlined text-[15px] text-mint-soft">mail</span>
-              <span>{t.emailUs}</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-[16px] text-mint-soft">
+                mail
+              </span>
+              <span className="hidden sm:inline" dir="ltr">
+                {t.emailUs}
+              </span>
             </a>
           </div>
 
@@ -192,30 +470,41 @@ export default function Navbar({
             {/* On phones the ribbon is too narrow for the switcher; the mobile
                 drawer carries the 44px equivalent instead. */}
             <div className="hidden sm:block">
-              <LanguageSwitcher lang={lang} onLangChange={onLangChange} groupId="navbar-ribbon" />
+              <LanguageSwitcher
+                lang={lang}
+                onLangChange={onLangChange}
+                groupId="navbar-ribbon"
+                ariaLabel={t.languageSelection}
+              />
             </div>
           </div>
         </div>
       </div>
 
       {/* Main Navbar */}
-      <div className="bg-surface/95 backdrop-blur-xl border-b border-muted-border shadow-sm">
-        <div className="h-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-12 flex flex-nowrap items-center justify-between gap-2">
-          {/* Brand Logo Lockup — the row's fixed identity block on desktop
-              (`xl:shrink-0`), where the nav is visible and nothing may
-              collapse behind it. Below xl the nav lives in the drawer, so the
-              brand stays shrinkable (`shrink` + `min-w-0`) and long Dari/Pashto
-              names ellipsise inside the cap instead of overflowing a 320px
-              screen. The logo itself is always `shrink-0`. */}
+      <div
+        className={`transition-[background-color,box-shadow] duration-200 ${
+          scrolled ? 'bg-surface-crisp/88 backdrop-blur-xl shadow-md' : 'bg-surface-crisp'
+        }`}
+      >
+        <div className="h-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-12 flex flex-nowrap items-center justify-between gap-2 border-b border-muted-border">
+          {/* Brand Logo Lockup — the row's identity block. It must be able to
+              yield (`shrink` + `min-w-0` + `truncate`) instead of overflowing:
+              in Dari/Pashto the wordmark is long and the seven nav labels are
+              wider than English, so a rigid brand would push the row past the
+              1184px container. Below xl the nav lives in the drawer and the
+              brand simply uses the freed space. The logo itself is
+              always `shrink-0`. */}
           <button
             type="button"
             onClick={() => handleNavClick('home')}
-            className="flex min-w-0 shrink xl:shrink-0 items-center gap-3 text-start group focus:ring-2 focus:ring-secondary/40 rounded-xl cursor-pointer"
+            className="flex min-w-0 shrink items-center gap-3 text-start group focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary rounded-xl cursor-pointer"
+            aria-label={`${t.brandName} — ${t.brandSubTitle}`}
           >
             <div className="w-10 h-10 rounded-full overflow-hidden bg-white shadow-inner shrink-0 ring-1 ring-muted-border group-hover:scale-105 transition-transform">
               <Image
                 src="/brand/anwn-logo.jpg"
-                alt="ANWN logo"
+                alt=""
                 width={40}
                 height={40}
                 className="h-full w-full object-cover"
@@ -226,186 +515,97 @@ export default function Navbar({
                 actually ellipsises (on inline elements text-overflow is a
                 no-op and the name paints over the nav). The `xl:max-w` cap
                 keeps the lockup inside the 1184px row budget in fa/ps. */}
-            <div className="flex min-w-0 flex-col xl:max-w-[190px]">
-              <span className="truncate whitespace-nowrap font-headline-sm text-lg sm:text-xl text-primary leading-tight tracking-tight font-bold group-hover:text-secondary transition-colors">
+            <div className="flex min-w-0 flex-col xl:max-w-[240px]">
+              <span className="truncate whitespace-nowrap font-headline-sm text-base sm:text-xl text-primary leading-tight tracking-tight font-bold group-hover:text-secondary transition-colors">
                 {t.brandName}
               </span>
-              <span
-                className="hidden 2xl:block truncate whitespace-nowrap font-label-sm text-[11px] text-outline leading-tight"
-                dir="rtl"
-              >
-                {t.brandTagline}
-              </span>
+              {/* The bilingual lockup is the point in English (`ANWN` + the
+                  Dari name). In fa/ps `brandName` is already the full name, so
+                  the second line would repeat it — render it only when it adds
+                  information. */}
+              {t.brandTagline !== t.brandName && (
+                <span
+                  className="hidden lg:block truncate whitespace-nowrap font-label-sm text-[11px] text-on-surface-variant leading-tight"
+                  dir="rtl"
+                >
+                  {t.brandTagline}
+                </span>
+              )}
             </div>
           </button>
 
           {/* Desktop Navigation Links with Dropdowns */}
-          <nav className="hidden xl:flex shrink-0 items-center gap-0.5">
-            {/* 1. Home */}
+          <nav aria-label={t.navLabel} className="hidden xl:flex shrink-0 items-center gap-2 self-stretch">
             <button
               type="button"
               onClick={() => handleNavClick('home')}
               className={navBtn(currentPath === 'home')}
+              aria-current={currentPath === 'home' ? 'page' : undefined}
             >
+              <NavActivePill active={currentPath === 'home'} />
               {t.navHome}
             </button>
 
-            {/* 2. About Us ▾ */}
-            <div
-              className="relative"
-              onMouseEnter={() => setActiveDropdown('about')}
-              onMouseLeave={() => setActiveDropdown(null)}
-            >
-              <button
-                type="button"
-                onClick={() => handleNavClick('about-us')}
-                className={navBtn(currentPath === 'about-us' || currentPath === 'stories')}
-                aria-haspopup="true"
-                aria-expanded={activeDropdown === 'about'}
-              >
-                <span>{t.navAbout}</span>
-                <span className="material-symbols-outlined text-[15px]">expand_more</span>
-              </button>
+            <NavDropdown
+              groupKey="about"
+              group={MENU_GROUPS.about}
+              label={t.navAbout}
+              isActive={currentPath === 'about-us' || currentPath === 'stories'}
+              isCurrentPage={currentPath === 'about-us'}
+              isOpen={activeDropdown === 'about'}
+              onOpen={() => setActiveDropdown('about')}
+              onClose={() => setActiveDropdown((cur) => (cur === 'about' ? null : cur))}
+              onNavigate={handleNavClick}
+              activeTarget={activeTarget}
+            />
 
-              <AnimatePresence>
-                {activeDropdown === 'about' && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: 8 }}
-                    transition={{ duration: 0.15 }}
-                    className={`absolute top-full start-0 ${MENU_GROUPS.about.width} bg-surface-crisp rounded-2xl shadow-xl border border-muted-border p-2 z-50`}
-                  >
-                    {MENU_GROUPS.about.children.map((child) => (
-                      <button
-                        type="button"
-                        key={child.label}
-                        onClick={() => handleNavClick(child.target)}
-                        className={`w-full text-start px-3 py-2 rounded-xl text-xs transition-colors block cursor-pointer ${
-                          child.strong
-                            ? 'font-semibold text-primary hover:bg-surface-container'
-                            : 'text-on-surface-variant hover:bg-surface-container hover:text-primary'
-                        } ${child.badge ? 'flex items-center justify-between gap-2' : ''}`}
-                      >
-                        <span>{child.label}</span>
-                        {child.badge && <ChildBadge badge={child.badge} />}
-                      </button>
-                    ))}
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
+            <NavDropdown
+              groupKey="programs"
+              group={MENU_GROUPS.programs}
+              label={t.navPrograms}
+              isActive={currentPath === 'programs'}
+              isCurrentPage={currentPath === 'programs'}
+              isOpen={activeDropdown === 'programs'}
+              onOpen={() => setActiveDropdown('programs')}
+              onClose={() => setActiveDropdown((cur) => (cur === 'programs' ? null : cur))}
+              onNavigate={handleNavClick}
+              activeTarget={activeTarget}
+            />
 
-            {/* 3. Programs ▾ */}
-            <div
-              className="relative"
-              onMouseEnter={() => setActiveDropdown('programs')}
-              onMouseLeave={() => setActiveDropdown(null)}
-            >
-              <button
-                type="button"
-                onClick={() => handleNavClick('programs')}
-                className={navBtn(currentPath === 'programs')}
-                aria-haspopup="true"
-                aria-expanded={activeDropdown === 'programs'}
-              >
-                <span>{t.navPrograms}</span>
-                <span className="material-symbols-outlined text-[15px]">expand_more</span>
-              </button>
+            <NavDropdown
+              groupKey="news"
+              group={MENU_GROUPS.news}
+              label={t.navNews}
+              isActive={currentPath === 'news-events'}
+              isCurrentPage={currentPath === 'news-events'}
+              isOpen={activeDropdown === 'news'}
+              onOpen={() => setActiveDropdown('news')}
+              onClose={() => setActiveDropdown((cur) => (cur === 'news' ? null : cur))}
+              onNavigate={handleNavClick}
+              activeTarget={activeTarget}
+            />
 
-              <AnimatePresence>
-                {activeDropdown === 'programs' && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: 8 }}
-                    transition={{ duration: 0.15 }}
-                    className={`absolute top-full start-0 ${MENU_GROUPS.programs.width} bg-surface-crisp rounded-2xl shadow-xl border border-muted-border p-2 z-50`}
-                  >
-                    {MENU_GROUPS.programs.children.map((child) => (
-                      <button
-                        type="button"
-                        key={child.label}
-                        onClick={() => handleNavClick(child.target)}
-                        className={`w-full text-start px-3 py-2 rounded-xl text-xs transition-colors block cursor-pointer ${
-                          child.strong
-                            ? 'font-semibold text-primary hover:bg-surface-container'
-                            : 'text-on-surface-variant hover:bg-surface-container hover:text-primary'
-                        } ${child.badge ? 'flex items-center justify-between gap-2' : ''}`}
-                      >
-                        <span>{child.label}</span>
-                        {child.badge && <ChildBadge badge={child.badge} />}
-                      </button>
-                    ))}
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-
-            {/* 4. News & Events ▾ */}
-            <div
-              className="relative"
-              onMouseEnter={() => setActiveDropdown('news')}
-              onMouseLeave={() => setActiveDropdown(null)}
-            >
-              <button
-                type="button"
-                onClick={() => handleNavClick('news-events')}
-                className={navBtn(currentPath === 'news-events')}
-                aria-haspopup="true"
-                aria-expanded={activeDropdown === 'news'}
-              >
-                <span>{t.navNews}</span>
-                <span className="material-symbols-outlined text-[15px]">expand_more</span>
-              </button>
-
-              <AnimatePresence>
-                {activeDropdown === 'news' && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: 8 }}
-                    transition={{ duration: 0.15 }}
-                    className={`absolute top-full start-0 ${MENU_GROUPS.news.width} bg-surface-crisp rounded-2xl shadow-xl border border-muted-border p-2 z-50`}
-                  >
-                    {MENU_GROUPS.news.children.map((child) => (
-                      <button
-                        type="button"
-                        key={child.label}
-                        onClick={() => handleNavClick(child.target)}
-                        className={`w-full text-start px-3 py-2 rounded-xl text-xs transition-colors block cursor-pointer ${
-                          child.strong
-                            ? 'font-semibold text-primary hover:bg-surface-container'
-                            : 'text-on-surface-variant hover:bg-surface-container hover:text-primary'
-                        }`}
-                      >
-                        <span>{child.label}</span>
-                      </button>
-                    ))}
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-
-            {/* 5. Resources */}
             <button
               type="button"
               onClick={() => handleNavClick('resources')}
               className={navBtn(currentPath === 'resources')}
+              aria-current={currentPath === 'resources' ? 'page' : undefined}
             >
+              <NavActivePill active={currentPath === 'resources'} />
               {t.navResources}
             </button>
 
-            {/* 6. Gallery */}
             <button
               type="button"
               onClick={() => handleNavClick('gallery')}
               className={navBtn(currentPath === 'gallery')}
+              aria-current={currentPath === 'gallery' ? 'page' : undefined}
             >
+              <NavActivePill active={currentPath === 'gallery'} />
               {t.navGallery}
             </button>
 
-            {/* 7. Contact — the last top-bar item. Partners is deliberately not
+            {/* Contact — the last top-bar item. Partners is deliberately not
                 here: FR-3 / docs/03 §3 cap the top nav at 7 items + the Donate
                 CTA, and list Partners under the footer utility nav. It stays
                 reachable from the footer and the mobile drawer. */}
@@ -413,7 +613,9 @@ export default function Navbar({
               type="button"
               onClick={() => handleNavClick('contact')}
               className={navBtn(currentPath === 'contact')}
+              aria-current={currentPath === 'contact' ? 'page' : undefined}
             >
+              <NavActivePill active={currentPath === 'contact'} />
               {t.navContact}
             </button>
           </nav>
@@ -433,34 +635,42 @@ export default function Navbar({
               <button
                 type="button"
                 onClick={onOpenSearch}
-                className="hidden lg:flex shrink-0 h-10 w-10 items-center justify-center rounded-full border border-muted-border bg-surface-container text-outline hover:bg-surface-container-high hover:border-secondary/40 transition-colors cursor-pointer"
-                title="Search (Cmd+K)"
-                aria-label="Search"
+                className="hidden lg:flex shrink-0 h-10 w-10 items-center justify-center rounded-full border border-muted-border bg-surface-container text-on-surface-variant hover:bg-surface-container-high hover:border-secondary/40 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary"
+                title={t.searchLabel}
+                aria-label={t.searchLabel}
               >
-                <span className="material-symbols-outlined text-lg shrink-0">search</span>
+                <span aria-hidden="true" className="material-symbols-outlined text-lg shrink-0">
+                  search
+                </span>
               </button>
             )}
 
             <button
-              onClick={() => handleNavClick('donate')}
-              className="inline-flex shrink-0 items-center gap-1.5 sm:gap-2 bg-primary hover:bg-primary-container text-white px-3 sm:px-4 xl:px-5 py-2.5 rounded-full font-bold text-xs sm:text-sm tracking-wide whitespace-nowrap shadow-md hover:shadow-xl hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer group"
+              onClick={onOpenDonate}
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-primary text-white font-bold shadow-md transition-all duration-200 hover:bg-primary-container hover:shadow-xl hover:-translate-y-0.5 active:translate-y-0 cursor-pointer group focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary sm:h-auto sm:w-auto sm:px-4 sm:py-2.5 xl:px-5 sm:text-sm sm:tracking-wide"
               type="button"
+              aria-label={t.donateBtn}
+              title={t.donateBtn}
             >
-              <span className="material-symbols-outlined text-[17px] text-mint-soft group-hover:scale-110 transition-transform">
+              <span
+                aria-hidden="true"
+                className="material-symbols-outlined text-[18px] text-mint-soft group-hover:scale-110 transition-transform"
+              >
                 favorite
               </span>
-              <span className="font-sans font-bold">{t.donateBtn}</span>
+              <span className="hidden sm:inline font-sans font-bold">{t.donateBtn}</span>
             </button>
 
             {/* Mobile menu toggle */}
             <button
               type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="xl:hidden p-2 rounded-lg text-primary hover:bg-surface-container transition-colors focus:ring-2 focus:ring-secondary/40 rounded-lg cursor-pointer"
-              aria-label="Toggle navigation menu"
+              className="xl:hidden flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-primary hover:bg-surface-container transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary cursor-pointer"
+              aria-label={mobileMenuOpen ? t.closeMenu : t.menuLabel}
               aria-expanded={mobileMenuOpen}
+              aria-controls="mobile-navigation"
             >
-              <span className="material-symbols-outlined text-2xl">
+              <span aria-hidden="true" className="material-symbols-outlined text-2xl">
                 {mobileMenuOpen ? 'close' : 'menu'}
               </span>
             </button>
@@ -471,11 +681,17 @@ export default function Navbar({
         <AnimatePresence>
           {mobileMenuOpen && (
             <motion.div
+              ref={drawerRef}
+              id="mobile-navigation"
+              role="dialog"
+              aria-modal="true"
+              aria-label={t.navigationMenu}
+              tabIndex={-1}
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: 'auto' }}
               exit={{ opacity: 0, height: 0 }}
-              transition={{ duration: 0.2 }}
-              className="xl:hidden bg-surface-crisp border-b border-muted-border px-6 py-6 shadow-2xl overflow-hidden"
+              transition={reduceMotion ? { duration: 0 } : { duration: 0.2 }}
+              className="xl:hidden bg-surface-crisp border-b border-muted-border px-4 sm:px-6 py-5 shadow-2xl overflow-y-auto max-h-[calc(100dvh-120px)] outline-none"
             >
               {/* Mobile Search Bar */}
               {onOpenSearch && (
@@ -485,24 +701,50 @@ export default function Navbar({
                     setMobileMenuOpen(false);
                     onOpenSearch();
                   }}
-                  className="w-full mb-3 py-2.5 px-4 bg-surface-container text-primary font-medium text-xs rounded-xl flex items-center gap-2 border border-muted-border"
+                  className="w-full mb-3 py-3 px-4 bg-surface-container text-primary font-medium text-xs rounded-xl flex items-center gap-2 border border-muted-border min-h-[44px] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary"
                 >
-                  <span className="material-symbols-outlined text-lg text-secondary">search</span>
-                  <span className="text-outline">Search all programs, models, stories...</span>
+                  <span aria-hidden="true" className="material-symbols-outlined text-lg text-secondary">
+                    search
+                  </span>
+                  <span className="text-on-surface-variant text-start">{t.searchPlaceholder}</span>
                 </button>
               )}
 
               {/* Prominent Mobile Donate CTA */}
               <button
-                onClick={() => handleNavClick('donate')}
-                className="w-full mb-4 py-3 bg-primary text-white font-bold text-sm rounded-xl shadow-md flex items-center justify-center gap-2 cursor-pointer"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onOpenDonate();
+                }}
+                className="w-full mb-4 py-3 min-h-[44px] bg-primary text-white font-bold text-sm rounded-xl shadow-md flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary"
                 type="button"
               >
-                <span className="material-symbols-outlined text-[18px] text-mint-soft">favorite</span>
+                <span aria-hidden="true" className="material-symbols-outlined text-[18px] text-mint-soft">
+                  favorite
+                </span>
                 <span>{t.donateBtn}</span>
               </button>
 
-              <nav className="flex flex-col gap-1.5">
+              <div className="mb-4 rounded-xl border border-muted-border bg-surface-container-low p-3">
+                <span className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold text-on-surface-variant">
+                  <span aria-hidden="true" className="material-symbols-outlined text-[15px] text-secondary">
+                    language
+                  </span>
+                  {t.changeLanguage}
+                </span>
+                <LanguageSwitcher
+                  lang={lang}
+                  onLangChange={onLangChange}
+                  groupId="navbar-drawer"
+                  tone="surface"
+                  size="md"
+                  fullWidth
+                  ariaLabel={t.languageSelection}
+                  onSelect={() => setMobileMenuOpen(false)}
+                />
+              </div>
+
+              <nav aria-label={t.navLabel} className="flex flex-col gap-1.5">
                 {MOBILE_MENU.map((entry) => {
                   /* ---------- Flat page link (no sub-headers) ---------- */
                   if (entry.kind === 'link') {
@@ -512,14 +754,20 @@ export default function Navbar({
                         type="button"
                         key={entry.id}
                         onClick={() => handleNavClick(entry.id)}
-                        className={`text-start px-4 py-3 min-h-[44px] rounded-xl text-xs font-semibold transition-colors flex items-center justify-between gap-2 cursor-pointer ${
+                        aria-current={isActive ? 'page' : undefined}
+                        className={`text-start px-4 py-3 min-h-[44px] rounded-xl text-sm font-semibold transition-colors flex items-center justify-between gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary ${
                           isActive
                             ? 'bg-primary-container text-white font-bold'
                             : 'text-primary hover:bg-surface-container'
                         }`}
                       >
                         <span>{entry.label}</span>
-                        <span className="material-symbols-outlined text-sm">arrow_forward_ios</span>
+                        <span
+                          aria-hidden="true"
+                          className="material-symbols-outlined text-sm rtl:rotate-180"
+                        >
+                          arrow_forward_ios
+                        </span>
                       </button>
                     );
                   }
@@ -537,7 +785,8 @@ export default function Navbar({
                         onClick={() => toggleGroup(entry.id)}
                         aria-expanded={isOpen}
                         aria-controls={panelId}
-                        className={`text-start px-4 py-3 min-h-[44px] rounded-xl text-xs font-semibold transition-colors flex items-center justify-between gap-2 cursor-pointer ${
+                        aria-current={isActive ? 'page' : undefined}
+                        className={`text-start px-4 py-3 min-h-[44px] rounded-xl text-sm font-semibold transition-colors flex items-center justify-between gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary ${
                           isActive
                             ? 'bg-primary-container text-white font-bold'
                             : 'text-primary hover:bg-surface-container'
@@ -546,16 +795,16 @@ export default function Navbar({
                         <span className="flex items-center gap-2">
                           <span>{entry.label}</span>
                           {isActive && !isOpen && (
-                            <span className="text-[10px] font-bold bg-mint-soft/25 text-mint-soft px-1.5 py-0.5 rounded uppercase">
-                              Current
+                            <span className="text-[10px] font-bold bg-surface-crisp/20 text-surface px-1.5 py-0.5 rounded-full uppercase">
+                              {t.currentPage}
                             </span>
                           )}
                         </span>
                         <span
+                          aria-hidden="true"
                           className={`material-symbols-outlined text-base transition-transform duration-200 ${
                             isOpen ? 'rotate-180' : ''
                           }`}
-                          aria-hidden="true"
                         >
                           expand_more
                         </span>
@@ -574,13 +823,14 @@ export default function Navbar({
                           >
                             <div className="flex flex-col gap-1 ps-3 pe-1 mt-1 mb-1 border-s-2 border-secondary/25">
                               {groupConfig.children.map((child) => {
-                                const childActive = currentPath === child.target;
+                                const childActive = activeTarget === child.target;
                                 return (
                                   <button
                                     key={child.label}
                                     type="button"
                                     onClick={() => handleNavClick(child.target)}
-                                    className={`text-start px-3 py-3 min-h-[44px] rounded-xl text-xs transition-colors flex items-center justify-between gap-2 cursor-pointer ${
+                                    aria-current={childActive ? 'true' : undefined}
+                                    className={`text-start px-3 py-3 min-h-[44px] rounded-xl text-xs transition-colors flex items-center justify-between gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary ${
                                       childActive
                                         ? 'bg-surface-container text-primary font-bold'
                                         : 'text-on-surface-variant hover:bg-surface-container hover:text-primary'
@@ -590,7 +840,10 @@ export default function Navbar({
                                     {child.badge ? (
                                       <ChildBadge badge={child.badge} />
                                     ) : (
-                                      <span className="material-symbols-outlined text-sm opacity-50">
+                                      <span
+                                        aria-hidden="true"
+                                        className="material-symbols-outlined text-sm opacity-50 rtl:rotate-180"
+                                      >
                                         chevron_right
                                       </span>
                                     )}
@@ -606,16 +859,42 @@ export default function Navbar({
                 })}
               </nav>
 
-              <div className="mt-6 pt-4 border-t border-muted-border flex items-center justify-between gap-3 flex-wrap">
-                <span className="text-xs text-outline">Change Language:</span>
-                <LanguageSwitcher
-                  lang={lang}
-                  onLangChange={onLangChange}
-                  groupId="navbar-drawer"
-                  tone="surface"
-                  size="md"
-                  onSelect={() => setMobileMenuOpen(false)}
-                />
+              {/* Contact shortcuts keep the phone/email reachable with a
+                  ≥44px target, which the 40px desktop ribbon cannot provide. */}
+              <div className="mt-5 grid gap-1.5 border-t border-muted-border pt-4">
+                <a
+                  href="tel:+93700123456"
+                  className="flex min-h-[44px] items-center gap-2.5 rounded-xl px-3 text-sm font-semibold text-primary hover:bg-surface-container transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary"
+                >
+                  <span aria-hidden="true" className="material-symbols-outlined text-lg text-teal-accent">
+                    call
+                  </span>
+                  <span dir="ltr" className="tabular-nums">
+                    {t.callUs}
+                  </span>
+                </a>
+                <a
+                  href="mailto:info@anwn.af"
+                  className="flex min-h-[44px] items-center gap-2.5 rounded-xl px-3 text-sm font-semibold text-primary hover:bg-surface-container transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary"
+                >
+                  <span aria-hidden="true" className="material-symbols-outlined text-lg text-teal-accent">
+                    mail
+                  </span>
+                  <span dir="ltr">{t.emailUs}</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onOpenContact();
+                  }}
+                  className="flex min-h-[44px] items-center gap-2.5 rounded-xl px-3 text-sm font-semibold text-primary hover:bg-surface-container transition-colors text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary"
+                >
+                  <span aria-hidden="true" className="material-symbols-outlined text-lg text-teal-accent">
+                    contact_support
+                  </span>
+                  <span>{t.navContact}</span>
+                </button>
               </div>
             </motion.div>
           )}

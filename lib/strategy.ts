@@ -245,6 +245,14 @@ export const SECURITY_DONOR_ASSURANCES = [
 /* ------------------------------------------------------------------ */
 
 export interface ImpactMetric {
+  /** Stable key — views must select by id, never by the display value. */
+  id:
+    | 'women-reached'
+    | 'certificates'
+    | 'micro-grants'
+    | 'direct-capital'
+    | 'legal-dossiers'
+    | 'learning-pods';
   icon: string;
   value: string;
   label: string;
@@ -252,13 +260,20 @@ export interface ImpactMetric {
 }
 
 export const DONOR_IMPACT_METRICS: ImpactMetric[] = [
-  { icon: 'diversity_1', value: '15,000+', label: 'Women & girls reached', sub: 'Across all 34 provinces · source: ANWN 2024 Annual Report' },
-  { icon: 'school', value: '4,800+', label: 'Digital certificates', sub: '42% now earning remote income (M1/M4/M7)' },
-  { icon: 'payments', value: '890+', label: 'Micro-grants & toolkits', sub: '$380K+ direct household injection · 98% retention' },
-  { icon: 'verified', value: '89.2%', label: 'Direct program capital', sub: 'Independently audited · FY 2023–24' },
-  { icon: 'gavel', value: '14', label: 'Legal dossiers cited', sub: 'UN Human Rights Council reports · 2024' },
-  { icon: 'location_on', value: '362', label: 'Learning pods & cells', sub: 'Online cohorts + offline cooperative hubs' },
+  { id: 'women-reached', icon: 'diversity_1', value: '15,000+', label: 'Women & girls reached', sub: 'Across all 34 provinces · source: ANWN 2024 Annual Report' },
+  { id: 'certificates', icon: 'school', value: '4,800+', label: 'Digital certificates', sub: '42% now earning remote income (M1/M4/M7)' },
+  { id: 'micro-grants', icon: 'payments', value: '890+', label: 'Micro-grants & toolkits', sub: '$380K+ direct household injection · 98% retention' },
+  { id: 'direct-capital', icon: 'verified', value: '89.2%', label: 'Direct program capital', sub: 'Independently audited · FY 2023–24' },
+  { id: 'legal-dossiers', icon: 'gavel', value: '14', label: 'Legal dossiers cited', sub: 'UN Human Rights Council reports · 2024' },
+  { id: 'learning-pods', icon: 'location_on', value: '362', label: 'Learning pods & cells', sub: 'Online cohorts + offline cooperative hubs' },
 ];
+
+/** Single lookup so no surface re-types a figure or matches on display text. */
+export function impactMetric(id: ImpactMetric['id']): ImpactMetric {
+  const found = DONOR_IMPACT_METRICS.find((metric) => metric.id === id);
+  if (!found) throw new Error(`Unknown impact metric: ${id}`);
+  return found;
+}
 
 export interface AllocationSlice {
   label: string;

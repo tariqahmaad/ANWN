@@ -78,6 +78,20 @@ export interface ResourceItem {
   author: string;
 }
 
+/**
+ * A readable document body for the document preview dialogs. Prototype previews
+ * only — the signed source files are released by the client at launch.
+ */
+export interface AnwnDocument {
+  title: string;
+  category: string;
+  date: string;
+  author: string;
+  pages: string;
+  content: string[];
+  downloadable?: boolean;
+}
+
 export interface Partner {
   id: string;
   name: string;
@@ -103,6 +117,14 @@ export interface LivelihoodModel {
   deliveryMethod: string;
 }
 
+/**
+ * Shared placeholder image (open client item O5 — real consented photography is
+ * not in the prototype). Used wherever a program, story or archival entry has no
+ * distinct licensed image.
+ */
+export const PLACEHOLDER_IMAGE =
+  'https://lh3.googleusercontent.com/aida-public/AB6AXuARbH8p3-GJpQECaMz7MgMnFzHRjvEtQe6Jlz-vmgLU5uE4j7_bTy40lH7faPuwpRXB21zGkEpgKsvfiRSUSSkkGTJTlXGO1TC3wI4JLQulgVze2Q8PK04SI6iyd6dvwdZLrnmudz5jdp8v8w1XkGgXtCu8qxSb8vntqG8fQIfjEGeCCZ1v4jAs9Zptj7K3GnP8ceRAYug0D07FrILk4yO288ka92V-OtpJzuKmsOtDi8o_hqOnjiDL';
+
 export const LEADERSHIP_TEAM: Leader[] = [
   {
     id: 'hawwa-ahmadi',
@@ -110,7 +132,7 @@ export const LEADERSHIP_TEAM: Leader[] = [
     title: 'Executive Director',
     role: 'Governing Council',
     wing: 'Governing Council',
-    location: 'Kabul HQ (City Only - O13)',
+    location: 'Kabul HQ',
     image:
       'https://lh3.googleusercontent.com/aida-public/AB6AXuARbH8p3-GJpQECaMz7MgMnFzHRjvEtQe6Jlz-vmgLU5uE4j7_bTy40lH7faPuwpRXB21zGkEpgKsvfiRSUSSkkGTJTlXGO1TC3wI4JLQulgVze2Q8PK04SI6iyd6dvwdZLrnmudz5jdp8v8w1XkGgXtCu8qxSb8vntqG8fQIfjEGeCCZ1v4jAs9Zptj7K3GnP8ceRAYug0D07FrILk4yO288ka92V-OtpJzuKmsOtDi8o_hqOnjiDL',
     bio: 'Civil rights advocate with 14+ years directing provincial development programs, educational resilience initiatives, and international civic dialogue.',
@@ -364,8 +386,7 @@ export const PROGRAMS_DATA: Program[] = [
     description:
       'Actioning Track 2 livelihood models: seed capital toolkits, cooperative creation, craft design uplift, and secure mobile money rails to ensure direct income autonomy.',
     location: 'Central Highlands, Herat, Balkh, Nangarhar',
-    image:
-      'https://lh3.googleusercontent.com/aida-public/AB6AXuDYfUjXqFjY1r0c_hF-vL6NfS0K8XzY3e0Z4P9W-bU1L2O4M6P7T8Q2R1S0V-a3b4c5d6e7f8g9h0i1j2k3l4m5n6o7p8q9r0s1t2u3v4w5x6y7z8A1B2C3D4E5F6G7H8I9J0K1L2M3N4O5P6Q7R8S9T0',
+    image: PLACEHOLDER_IMAGE,
     details: {
       curriculum: [
         'Cooperative Micro-Enterprise Structuring',
@@ -399,8 +420,7 @@ export const PROGRAMS_DATA: Program[] = [
     description:
       'Documenting systemic rights regressions, delivering evidence dossiers to international treaty mechanisms, and funding legal representation for detained or vulnerable women.',
     location: 'National & UN Geneva / New York Liaison',
-    image:
-      'https://lh3.googleusercontent.com/aida-public/AB6AXuB_p2E9mX0L5yR7vQ4z1wK8nS3jT6fV9c2A4o1B3e5F7g8H0i2J4k6L8m0N2p4Q6r8S0t2U4v6W8x0Z1a3c5e7g9i1k3m5o7q9s1u3w5y7A2C4E6G8I0K2M4O6Q8S0U2W4Y6a8c0e2g4i6k8',
+    image: PLACEHOLDER_IMAGE,
     details: {
       curriculum: [
         'CEDAW & Universal Periodic Review Documentation',
@@ -519,8 +539,7 @@ export const SUCCESS_STORIES: Story[] = [
     title: 'Building a Cooperative Guild, Securing Sovereign Livelihoods',
     personName: 'Zarifa (Pseudonym)',
     province: 'Herat Province',
-    photo:
-      'https://lh3.googleusercontent.com/aida-public/AB6AXuDYfUjXqFjY1r0c_hF-vL6NfS0K8XzY3e0Z4P9W-bU1L2O4M6P7T8Q2R1S0V-a3b4c5d6e7f8g9h0i1j2k3l4m5n6o7p8q9r0s1t2u3v4w5x6y7z8A1B2C3D4E5F6G7H8I9J0K1L2M3N4O5P6Q7R8S9T0',
+    photo: PLACEHOLDER_IMAGE,
     excerpt:
       'Through Track 2 Model M3, Zarifa united 12 former civil servants and teachers into a commercial tailoring cooperative, producing uniforms and exporting traditional embroidery.',
     pullQuote:
@@ -605,6 +624,17 @@ export const NEWS_STORIES: NewsItem[] = [
   },
 ];
 
+/**
+ * Dispatches ordered newest-first. `NEWS_STORIES` is authored in publication
+ * order, which is not chronological — every "latest dispatch" surface must use
+ * this derived list instead of indexing the source array.
+ */
+export const NEWS_STORIES_LATEST_FIRST: NewsItem[] = [...NEWS_STORIES].sort(
+  (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+);
+
+export const LATEST_NEWS: NewsItem = NEWS_STORIES_LATEST_FIRST[0];
+
 export const RESOURCES_DATA: ResourceItem[] = [
   {
     id: 'annual-report-2024',
@@ -655,6 +685,176 @@ export const RESOURCES_DATA: ResourceItem[] = [
     author: 'International Legal Advocacy Council',
   },
 ];
+
+/**
+ * Readable bodies for the document preview dialog. Keys must match the document
+ * ids used by `RESOURCES_DATA` and the Footer disclosure links.
+ */
+export const DOCUMENTS: Record<string, AnwnDocument> = {
+  charter: {
+    title: 'Afghanistan National Women’s Network Annual Charter & Constitution',
+    category: 'Constitutional Charter',
+    date: 'Adopted Kabul 2016 • Revised 2024',
+    author: 'ANWN Consultative Assembly & Governing Council',
+    pages: '48 Pages • Adopted 2016 · Revised 2024',
+    content: [
+      'Preamble: We, the women of Afghanistan across all 34 provinces, bound by our shared history, cultural dignity, and unyielding belief in universal human rights, establish this sovereign coalition.',
+      'Article I: Independence & Non-Partisanship. ANWN operates without partisan alignment, answering solely to the welfare, physical safety, and sovereign education of Afghan women and girls.',
+      'Article II: Provincial Hub Decentralization. In response to restrictive central fiats, governance authority is distributed horizontally across northern, central, western, and southern councils.',
+      'Article III: Educational Access Imperative. Every member network commits to sustaining clandestine, digital, and domestic learning pods equipped with verified curricula and protected communications.',
+    ],
+  },
+  'audit-2023': {
+    title: '2023–2024 Independent External Fiscal Audit Dossier',
+    category: 'Financial Governance',
+    date: 'Fiscal Year Ending Q1 2024',
+    author: 'Consortium of Independent Humanitarian Auditors',
+    pages: '32 Pages • Dual-Custody Reconciliation',
+    content: [
+      'Executive Audit Opinion: Unqualified Clean Audit. The auditors confirm that 89.2% of total funds received were directly disbursed to grassroots beneficiaries and clandestine education networks.',
+      'Breakdown of Expenditure: 42% ($482,000) Underground & Remote Digital Education; 28% ($321,000) Artisan Cooperatives & Emergency Solidarity; 18% ($206,000) Legal Advocacy & Treaties; 12% ($137,000) Psychosocial Wellness Sanctuaries.',
+      'Dual-Custody Verification: All transactions were audited using dual-custody local ledger verification and multi-signature cold storage transfers.',
+    ],
+  },
+  'un-submission': {
+    title: 'Submission to the UN Special Rapporteur on Gender Apartheid',
+    category: 'Human Rights Legal Submission',
+    date: 'Geneva & Kabul • October 2024',
+    author: 'ANWN Legal Advocacy Directorate',
+    pages: '84 Pages • Docket HR-2024-AFG-08',
+    content: [
+      'Legal Characterization: The systematic institutional erasure of women from public secondary education, university campuses, and formal employment satisfies the customary criteria of gender apartheid.',
+      'Direct Field Affidavits: Documentation of 340 sworn statements from female educators across 22 provinces, detailing localized resistance pods and underground schooling networks.',
+      'Actionable Recommendations: Calling for targeted diplomatic accountability, unconditional protection for clandestine teachers, and direct unfreezing of humanitarian education grants to grassroots civil society.',
+    ],
+  },
+  'curriculum-guide': {
+    title: 'Underground & Decentralized Digital Literacy Blueprint',
+    category: 'Educational Framework',
+    date: 'Kabul • May 2024',
+    author: 'ANWN Educational Directorate',
+    pages: '64 Pages • 4-Level Ladder · Offline Deployment',
+    content: [
+      'Curriculum Architecture: Four ascending levels — smartphone security and data economy; online safety, encryption and quick-exit habits; office tools and content creation; freelancing workflows and client communication.',
+      'Offline Deployment: Printed workbooks, solar e-readers, cached lesson bundles, and encrypted local-area classrooms designed for blackout and low-connectivity districts.',
+      'Safeguarding: Pseudonymous enrolment, province-level records only, two-person review before any learner story is published, and no identifiable imagery without written consent.',
+    ],
+  },
+  'campaign-kit': {
+    title: 'Solidarity Field Campaign Toolkit & Advocacy Guidelines',
+    category: 'Public Advocacy Kit',
+    date: '2024–2025 Edition',
+    author: 'ANWN Communications & Diaspora Solidarity Bureau',
+    pages: '16 Pages • Media Assets & Press Briefs Included',
+    content: [
+      'Strategic Narrative: Centering Afghan women not as passive victims, but as sovereign, dignified protagonists leading an unprecedented clandestine educational resistance.',
+      'Media Guidelines: Do not share photographs showing recognizable faces of educators or students inside Afghanistan. Always anonymize background architectural landmarks.',
+      'How to Organize a Solidarity Salon: Step-by-step facilitation guide for hosting university screenings, community fundraisers, and civic letter-writing circles.',
+    ],
+  },
+  'secure-reporting': {
+    title: 'ANWN Secure Whistleblower & Human Rights Intake Guidelines',
+    category: 'Safety & Data Security',
+    date: 'Operational Security Directive 2024',
+    author: 'ANWN Technical & Legal Oversight Group',
+    pages: '8 Pages • Encrypted Protocol Guide',
+    content: [
+      'Confidential Reporting Protocol: All reports submitted to our intake portal are stored on zero-knowledge encrypted servers located outside high-risk jurisdictions.',
+      'Digital Hygiene: Ensure metadata (EXIF data, geolocation, device serial numbers) is stripped from photographic or documentary evidence before transmission.',
+      'Emergency Extraction: In cases of imminent reprisal, protocol Alpha-7 initiates discreet temporary relocation assistance through safe network nodes.',
+    ],
+  },
+  'data-governance': {
+    title: 'ANWN Data Governance & Beneficiary Privacy Charter',
+    category: 'Data Protection & Ethics',
+    date: 'Annual Policy 2024',
+    author: 'ANWN Institutional Ethics Board',
+    pages: '12 Pages • Zero Profiling Compliance',
+    content: [
+      'Zero Profiling Mandate: ANWN collects only the minimal operational data required for aid distribution. We never collect, retain, or monetize biometrics, facial data, or personal tracking cookies.',
+      'Right to Erasure: Any individual or cooperative engaged in our programs may request immediate cryptographic shredding of their project logs at any time.',
+    ],
+  },
+  'security-privacy-overview': {
+    title: 'ANWN Security & Privacy Overview — Donor Due-Diligence Disclosure',
+    category: 'Trust & Digital Security',
+    date: 'Donor Disclosure • Revised 2024',
+    author: 'ANWN Technical & Legal Oversight Group',
+    pages: '6 Sections • Auditor-Reviewed',
+    downloadable: false,
+    content: [
+      'Purpose & Scope: This disclosure assures prospective international donors how ANWN protects participant identities, contact records, and web infrastructure. Beneficiary identity stores are segregated from the public website and donor systems; reporting uses aggregated, anonymized counts with source and year.',
+      'Transport & Storage Encryption: All web, pledge, and intake traffic runs over TLS 1.2+ (HTTPS). Stored records are encrypted at rest (AES-256) on servers located outside high-risk jurisdictions. Images are re-encoded on upload with EXIF/GPS metadata stripped.',
+      'Role-Based Access Controls: Least-privilege access — only named case handlers see identifiable records. Dual-custody ledgers and multi-signature escrow govern every disbursement, so no single actor can move funds or export contacts. Pledge and wire data is handled under 501(c)(3) fiscal-sponsor escrow with OFAC humanitarian screening.',
+      'Identity Protection by Design: Pseudonyms by default, province-level location only, no biometrics or tracking cookies, and zero-profiling analytics. Faces and landmarks are anonymized unless explicit consent covers identification; every story passes two-person review before publication.',
+      'Minimization & Right to Erasure: We collect only the minimum operational data needed for aid and learning. Any participant or cooperative may request immediate cryptographic shredding of their logs, and consent withdrawal triggers takedown within 24 hours.',
+      'Hardened Web Infrastructure: Hardened security headers, segregated pledge vs. beneficiary systems, low-bandwidth 2G-friendly pages, and an independent annual audit (89.2% direct program capital, FY 2023–24). The full signed disclosure is released at launch and is not downloadable from this prototype.',
+    ],
+  },
+  accessibility: {
+    title: 'ANWN Digital Accessibility & Linguistic Inclusivity Standards',
+    category: 'Accessibility Policy',
+    date: 'Web Standards Compliance 2024',
+    author: 'Digital Inclusivity Taskforce',
+    pages: '6 Pages • WCAG 2.1 AA target',
+    content: [
+      'Multilingual Equity: Bi-directional typography support across English, Dari (دری), and Pashto (پښتو), with dedicated Arabic-script line metrics and screen-reader language switching.',
+      'Low-Bandwidth Optimization: Pages are engineered to load over degraded 2G mobile connectivity and intermittent electrical power grids.',
+    ],
+  },
+  'annual-report-2024': {
+    title: 'ANWN Annual Institutional Audit & Impact Report 2024',
+    category: 'Annual Audit',
+    date: 'January 2025',
+    author: 'Executive Council & External Auditors',
+    pages: '58 Pages • PDF · 4.2 MB',
+    content: [
+      'Purpose & Scope: This dossier is the network’s annual institutional record — the independent financial examination, the provincial cohort results, and the organizational governance verification that the archive entry describes.',
+      'What This Dossier Covers: The examination strand is produced independently of the executive; the cohort strand reports on provincial programme results; the governance strand documents how the organization verified its own structures. This preview describes those strands without reproducing their figures or their conclusions.',
+      'How It Was Produced: The report is attributed to the Executive Council & External Auditors named above; no other authoring body is claimed here.',
+      'Prototype Preview: The full signed text is released at launch. This preview is not the complete document.',
+    ],
+  },
+  'policy-brief-education-apartheid': {
+    title: 'Policy Brief: The Cost of Educational Exclusion on Afghan Macroeconomics',
+    category: 'Policy Brief',
+    date: 'November 2024',
+    author: 'ANWN Research & Economics Pod',
+    pages: '24 Pages • PDF · 1.8 MB',
+    content: [
+      'Purpose & Scope: This policy brief sets out the econometric analysis described in the archive entry — the estimated macroeconomic cost of excluding women and girls from education.',
+      'What This Dossier Covers: It frames the analytical question, sets out the reasoning that follows from it, and translates that reasoning into the policy implications the brief advances. No figure from the analysis is reproduced in this preview.',
+      'How It Was Produced: The brief is attributed to the ANWN Research & Economics Pod named above; the preview adds no methodology beyond that attribution.',
+      'Prototype Preview: The full signed text is released at launch. This preview is not the complete document.',
+    ],
+  },
+  'track2-livelihoods-framework': {
+    title: 'Track 2: Sustainable Home-Based Employment Models M1–M8 Framework',
+    category: 'Operations Blueprint',
+    date: 'October 2024',
+    author: 'Livelihood Initiatives Directorate',
+    pages: '36 Pages • PDF · 3.1 MB',
+    content: [
+      'Purpose & Scope: This blueprint documents the Track 2 sustainable home-based employment framework described in the archive entry: remote freelancing, offline cooperatives, and sanctions-compliant mobile money remittances.',
+      'What This Dossier Covers: For each model in the M1–M8 framework it lays out the operational guidance a delivery team would follow — the employment model itself and the payment route it relies on, in the terms the archive entry uses.',
+      'How It Was Produced: The framework is attributed to the Livelihood Initiatives Directorate named above; the preview adds no further authorship claim.',
+      'Prototype Preview: The full signed text is released at launch. This preview is not the complete document.',
+    ],
+  },
+  'cedaw-shadow-report-2024': {
+    title: 'Submission to UN CEDAW: Systemic Deprivation of Bodily & Civic Autonomy',
+    category: 'UN Treaty Submission',
+    date: 'August 2024',
+    author: 'International Legal Advocacy Council',
+    pages: '82 Pages • PDF · 5.6 MB',
+    content: [
+      'Purpose & Scope: This submission to UN CEDAW carries the evidence dossier described in the archive entry on the systemic deprivation of bodily and civic autonomy.',
+      'What This Dossier Covers: It organizes the documented experience of arbitrary detentions, workplace closures, and movement restrictions into the thematic record the archive entry names. This preview does not reproduce its testimonies or its findings.',
+      'How It Was Produced: The submission is attributed to the International Legal Advocacy Council named above; the preview adds no methodology beyond that attribution.',
+      'Prototype Preview: The full signed text is released at launch. This preview is not the complete document.',
+    ],
+  },
+};
 
 export const PARTNERS_DATA: Partner[] = [
   {
@@ -710,7 +910,7 @@ export const TRANSLATIONS = {
     callUs: '+93 700 123 456',
     emailUs: 'info@anwn.af',
     brandName: 'ANWN',
-    brandTagline: 'افغانستان اومن نیشنل نیتورک',
+    brandTagline: 'شبکه ملی زنان افغانستان',
     brandSubTitle: 'Afghanistan National Women’s Network',
     navHome: 'Home',
     navAbout: 'About Us',
@@ -731,7 +931,9 @@ export const TRANSLATIONS = {
     heroDescription:
       'ANWN is the sovereign national network where Afghan women find solidarity, practical livelihood skills, and a collective constitutional voice — building resilient community futures through educational hubs, craft cooperatives, and international legal advocacy.',
     exploreMandate: 'Explore Our Mandate',
+    heroImageAlt: 'Four women leaders standing together',
     joinCoalition: 'Donate Now',
+    partnerCta: 'Partner With Us',
     statProvinces: '34 Provinces',
     statProvincesSub: 'Verified Provincial Reach',
     statWomen: '15,000+',
@@ -740,13 +942,67 @@ export const TRANSLATIONS = {
     statDirectAidSub: 'Direct Program Capital',
     statAdvocates: '1,200+',
     statAdvocatesSub: 'Civic Guild Fellows',
+    skipToContent: 'Skip to main content',
+    menuLabel: 'Open navigation menu',
+    navLabel: 'Primary navigation',
+    navigationMenu: 'Navigation menu',
+    closeMenu: 'Close navigation menu',
+    searchLabel: 'Search',
+    searchPlaceholder: 'Search programs, resources, stories…',
+    languageSelection: 'Language selection',
+    changeLanguage: 'Change language',
+    currentPage: 'Current',
+    callLabel: 'Call ANWN',
+    emailLabel: 'Email ANWN',
+    details: 'Details',
+    explore: 'Explore',
+    readMore: 'Read more',
+    footerInitiatives: 'Initiatives',
+    footerOrganization: 'Organization',
+    footerDispatch: 'Solidarity Dispatch',
+    footerAbout:
+      'Advancing civic advocacy, constitutional rights, educational access, and grassroots leadership across provincial networks. Dignified, independent, and dedicated to sovereign equity.',
+    newsletterPlaceholder: 'Enter institutional or personal email',
+    newsletterSubmit: 'Subscribe to Solidarity Dispatch',
+    newsletterNote: 'Low-volume dispatch archive. No tracking scripts.',
+    newsletterSuccess: 'Subscription recorded in this browser (prototype). No email is sent.',
+    footerSecurity: 'Security & Privacy Overview',
+    footerReporting: 'Secure Reporting',
+    footerGovernance: 'Data Governance',
+    footerAccessibility: 'Accessibility Standards',
+    copyright: '© {year} Afghanistan National Women’s Network (ANWN). All civic rights reserved.',
+    translationNoticeTitle: 'This page is not fully translated yet',
+    translationNoticeBody:
+      'The sections below currently show English content while the translation is being prepared.',
+    translationDismiss: 'Dismiss',
+    initiativeAdvocacy: 'Legal Advocacy',
+    initiativeEducation: 'Safe Education Hubs',
+    initiativeLivelihoods: 'Livelihoods & Guilds',
+    initiativeEmergency: 'Emergency Solidarity',
+    initiativeDossiers: 'Human Rights Dossiers',
+    orgMandate: 'Our Mandate',
+    orgStories: 'Success Stories',
+    orgPartners: 'Partners & Donors',
+    orgCouncil: 'Governing Council',
+    subWhoWeAre: 'Who We Are',
+    subJourney: 'Our Journey (2016–2024)',
+    subSuccessStories: 'Success Stories',
+    subAllPrograms: 'All Civic Initiatives',
+    subLeadership: 'Women in Leadership Fellowship',
+    subDigitalLadder: '4-Level Digital Literacy Ladder',
+    subLivelihoods: 'Track 2: Livelihood Models (M1–M8)',
+    subAllNews: 'All Dispatches & News',
+    subMilestones: 'Field Milestones & Events',
+    subDossiers: 'Policy Dossiers',
+    badgeVerified: 'Verified',
+    badgeDoc10: 'Livelihood Models',
   },
   fa: {
     langName: 'دری',
     callUs: '+93 700 123 456',
     emailUs: 'info@anwn.af',
     brandName: 'شبکه ملی زنان افغانستان',
-    brandTagline: 'افغانستان اومن نیشنل نیتورک',
+    brandTagline: 'شبکه ملی زنان افغانستان',
     brandSubTitle: 'شبکه ملی زنان افغانستان (ANWN)',
     navHome: 'صفحه اصلی',
     navAbout: 'درباره ما',
@@ -767,22 +1023,78 @@ export const TRANSLATIONS = {
     heroDescription:
       'ما زنان افغانستان را از طریق آموزش، رهبری، نوآوری، حق‌خواهی، اشتغال‌زایی خانگی و توسعه پایدار توانمند می‌سازیم — شبکه‌ای ملی و معتبر که در سراسر افغانستان صدای ایستادگی و امید است.',
     exploreMandate: 'مشاهده برنامه‌ها',
+    heroImageAlt: 'چهار زن رهبر در کنار هم',
     joinCoalition: 'کمک آنلاین',
+    partnerCta: 'همکاری با ما',
     statProvinces: '۳۴ ولایت',
     statProvincesSub: 'حضور و پوشش سراسری',
-    statWomen: '۱۵,۰۰۰+',
+    statWomen: 'بیش از ۱۵٬۰۰۰',
     statWomenSub: 'زنان و دختران تحت پوشش',
-    statDirectAid: '۸۹.۲٪',
+    statDirectAid: '۸۹٫۲٪',
     statDirectAidSub: 'تخصیص مستقیم به برنامه‌ها',
-    statAdvocates: '۱,۲۰۰+',
+    statAdvocates: 'بیش از ۱٬۲۰۰',
     statAdvocatesSub: 'رهبران و فعالان محلی',
+    skipToContent: 'رفتن به محتوای اصلی',
+    menuLabel: 'باز کردن منوی ناوبری',
+    navLabel: 'ناوبری اصلی',
+    navigationMenu: 'منوی ناوبری',
+    closeMenu: 'بستن منوی ناوبری',
+    searchLabel: 'جستجو',
+    searchPlaceholder: 'جستجوی برنامه‌ها، اسناد و داستان‌ها…',
+    languageSelection: 'انتخاب زبان',
+    changeLanguage: 'تغییر زبان',
+    currentPage: 'صفحه کنونی',
+    callLabel: 'تماس با شبکه ملی زنان افغانستان',
+    emailLabel: 'ایمیل به شبکه ملی زنان افغانستان',
+    details: 'جزئیات',
+    explore: 'بررسی',
+    readMore: 'بیشتر بخوانید',
+    footerInitiatives: 'ابتکارها',
+    footerOrganization: 'سازمان',
+    footerDispatch: 'پیام همبستگی',
+    footerAbout:
+      'پیشبرد دادخواهی مدنی، حقوق اساسی، دسترسی به آموزش و رهبری مردمی در سراسر شبکه‌های ولایتی. با کرامت، مستقل و متعهد به عدالت پایدار.',
+    newsletterPlaceholder: 'ایمیل نهادی یا شخصی خود را وارد کنید',
+    newsletterSubmit: 'عضویت در پیام همبستگی',
+    newsletterNote: 'خبرنامه کم‌حجم؛ بدون اسکریپت ردیابی.',
+    newsletterSuccess: 'عضویت در همین مرورگر ثبت شد (نمونه اولیه). ایمیلی ارسال نمی‌شود.',
+    footerSecurity: 'نمای کلی امنیت و حریم خصوصی',
+    footerReporting: 'گزارش‌دهی امن',
+    footerGovernance: 'حاکمیت داده‌ها',
+    footerAccessibility: 'استانداردهای دسترس‌پذیری',
+    copyright: '© {year} شبکه ملی زنان افغانستان (ANWN). تمام حقوق مدنی محفوظ است.',
+    translationNoticeTitle: 'این صفحه هنوز به دری ترجمه نشده است',
+    translationNoticeBody:
+      'بخش‌های زیر فعلاً به انگلیسی نمایش داده می‌شوند تا ترجمه کامل آماده شود. متن انگلیسی به عنوان مرجع باقی می‌ماند.',
+    translationDismiss: 'بستن',
+    initiativeAdvocacy: 'دادخواهی حقوقی',
+    initiativeEducation: 'مراکز آموزش امن',
+    initiativeLivelihoods: 'معیشت و اصناف',
+    initiativeEmergency: 'همبستگی اضطراری',
+    initiativeDossiers: 'اسناد حقوق بشری',
+    orgMandate: 'ماندیت ما',
+    orgStories: 'داستان‌های موفقیت',
+    orgPartners: 'شرکا و حامیان',
+    orgCouncil: 'شورای رهبری',
+    subWhoWeAre: 'ما کی هستیم',
+    subJourney: 'سفر ما (۲۰۱۶–۲۰۲۴)',
+    subSuccessStories: 'داستان‌های موفقیت',
+    subAllPrograms: 'همه ابتکارهای مدنی',
+    subLeadership: 'فیلوشیپ رهبری زنان',
+    subDigitalLadder: 'نردبان چهارسطحی سواد دیجیتال',
+    subLivelihoods: 'مسیر ۲: مدل‌های معیشتی (M1–M8)',
+    subAllNews: 'همه اخبار و گزارش‌ها',
+    subMilestones: 'رویدادها و دستاوردهای میدانی',
+    subDossiers: 'پرونده‌های سیاستی',
+    badgeVerified: 'تأییدشده',
+    badgeDoc10: 'مدل‌های معیشتی',
   },
   ps: {
     langName: 'پښتو',
     callUs: '+93 700 123 456',
     emailUs: 'info@anwn.af',
     brandName: 'د افغانستان د ښځو ملي شبکه',
-    brandTagline: 'افغانستان اومن نیشنل نیتورک',
+    brandTagline: 'د افغانستان د ښځو ملي شبکه',
     brandSubTitle: 'د افغانستان د ښځو ملي شبکه (ANWN)',
     navHome: 'لومړی مخ',
     navAbout: 'زموږ په اړه',
@@ -796,21 +1108,77 @@ export const TRANSLATIONS = {
     donateBtn: 'مرسته وکړئ',
     verifiedNgo: 'خپلواک مدني بنسټ',
     estdBadge: 'تاسیس: کابل ۱۳۹۵',
-    heroTagline: 'تاسیس ۱۳۹۵ • مشروع حق غوښتنه',
+    heroTagline: 'تاسیس ۱۳۹۵ • مدني حق غوښتنه او حاکمیت',
     heroDariTag: 'افغانستان اومن نیشنل نیتورک',
     heroTitle: 'د ښځو پیاوړتیا، د یو پیاوړي افغانستان جوړول',
     heroSubtitleDari: 'همږغې • پیاوړتیا • پرمختګ — د افغان ښځو لخوا د افغان ښځو لپاره.',
     heroDescription:
       'موږ د افغان ښځو د زده‌کړې، مشرتابه، نوښت، د حق غوښتنې او پایداره پراختیا له لارې هغوی پیاوړې کوو — یو باوري ملي بنسټ چې په ټول هیواد کې د ښځو د غږ او ځواکمنتیا ملاتړ کوي.',
     exploreMandate: 'پروګرامونه وګورئ',
+    heroImageAlt: 'څلور مشرانې ښځې چې یوځای ولاړې دي',
     joinCoalition: 'مرسته وکړئ',
+    partnerCta: 'زموږ سره ملګري شئ',
     statProvinces: '۳۴ ولایتونه',
     statProvincesSub: 'ملي شتون او پوښښ',
-    statWomen: '۱۵,۰۰۰+',
+    statWomen: 'بیش از ۱۵٬۰۰۰',
     statWomenSub: 'ملاتړ شوې ښځې او نجونې',
-    statDirectAid: '۸۹.۲٪',
+    statDirectAid: '۸۹٫۲٪',
     statDirectAidSub: 'مستقیمه مرسته',
-    statAdvocates: '۱,۲۰۰+',
+    statAdvocates: 'بیش از ۱٬۲۰۰',
     statAdvocatesSub: 'فعالانې او همکارانې',
+    skipToContent: 'اصلي منځپانګې ته ورشئ',
+    menuLabel: 'د لارښوونې مینو پرانیستل',
+    navLabel: 'اصلي لارښوونه',
+    navigationMenu: 'د لارښوونې مینو',
+    closeMenu: 'د لارښوونې مینو بندول',
+    searchLabel: 'لټون',
+    searchPlaceholder: 'پروګرامونه، اسناد او کیسې ولټوئ…',
+    languageSelection: 'د ژبې ټاکل',
+    changeLanguage: 'ژبه بدله کړئ',
+    currentPage: 'اوسنی مخ',
+    callLabel: 'له افغانستان د ښځو ملي شبکې سره اړیکه',
+    emailLabel: 'افغانستان د ښځو ملي شبکې ته بریښنالیک',
+    details: 'تفصیلات',
+    explore: 'وګورئ',
+    readMore: 'نور ولولئ',
+    footerInitiatives: 'نوښتونه',
+    footerOrganization: 'سازمان',
+    footerDispatch: 'د همغږۍ خبرپاڼه',
+    footerAbout:
+      'د مدني حق غوښتنې، اساسي حقونو، زده‌کړې ته لاسرسي او خلکو مشرتابه پرمخ وړل — په کرامت، خپلواکۍ او پایدار عدالت ته ژمن.',
+    newsletterPlaceholder: 'خپل بریښنالیک ولیکئ',
+    newsletterSubmit: 'د همغږۍ خبرپاڼې ته ګډون',
+    newsletterNote: 'لږ خبرونه، پرته له تعقیبي سکریپټونو.',
+    newsletterSuccess: 'ګډون په همدې براوزر کې ثبت شو (نمونه). بریښنالیک نه لېږل کېږي.',
+    footerSecurity: 'د امنیت او محرمیت لنډیز',
+    footerReporting: 'خوندي راپور ورکول',
+    footerGovernance: 'د معلوماتو مدیریت',
+    footerAccessibility: 'د لاسرسي معیارونه',
+    copyright: '© {year} د افغانستان د ښځو ملي شبکه (ANWN). ټول مدني حقوق خوندي دي.',
+    translationNoticeTitle: 'دا مخ لا تر اوسه پښتو ته نه دی ژباړل شوی',
+    translationNoticeBody:
+      'لاندې برخې اوس مهال په انګلیسي ښودل کېږي تر څو بشپړه ژباړه چمتو شي. انګلیسي متن مرجع دی.',
+    translationDismiss: 'بندول',
+    initiativeAdvocacy: 'حقوقي حق غوښتنه',
+    initiativeEducation: 'خوندي زده‌کړیز مرکزونه',
+    initiativeLivelihoods: 'معیشت او اصناف',
+    initiativeEmergency: 'بیړنۍ همغږي',
+    initiativeDossiers: 'د بشري حقونو اسناد',
+    orgMandate: 'زموږ ماموریت',
+    orgStories: 'بریالۍ کیسې',
+    orgPartners: 'ملګري او تمویلونکي',
+    orgCouncil: 'مشرهتي شورا',
+    subWhoWeAre: 'موږ څوک یو',
+    subJourney: 'زموږ سفر (۲۰۱۶–۲۰۲۴)',
+    subSuccessStories: 'بریالۍ کیسې',
+    subAllPrograms: 'ټول مدني نوښتونه',
+    subLeadership: 'د ښځو مشرتابه فیلوشیپ',
+    subDigitalLadder: 'څلور پوړیزه ډیجیټل زده‌کړه',
+    subLivelihoods: 'لار ۲: معیشتي ماډلونه (M1–M8)',
+    subAllNews: 'ټول خبرونه او راپورونه',
+    subMilestones: 'میداني پېښې او لاسته راوړنې',
+    subDossiers: 'سیاسي دوسیه‌ګانې',
+    badgeVerified: 'تایید شوی',
+    badgeDoc10: 'معیشتي ماډلونه',
   },
 };

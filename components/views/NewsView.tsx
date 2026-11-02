@@ -1,20 +1,50 @@
 'use client';
 
-import React, { useState } from 'react';
-import { NEWS_STORIES, NewsItem } from '@/lib/data';
+import React, { useEffect, useState } from 'react';
+import { NEWS_STORIES_LATEST_FIRST, NewsItem } from '@/lib/data';
+import { slugify } from '@/lib/utils';
 
 interface NewsViewProps {
   onSelectNews: (news: NewsItem) => void;
   onNavigate: (path: string) => void;
+  /** Category slug from the nav (`news-events?cat=policy-dossier`). */
+  initialCategory?: string;
+  /** Increments on every navigation, so re-requesting the same category works. */
+  intentSeq?: number;
 }
 
-export default function NewsView({ onSelectNews, onNavigate }: NewsViewProps) {
+/** ISO date for `<time dateTime>`, or null when the copy is not parseable. */
+function toDateTime(date: string): string | null {
+  const parsed = new Date(date);
+  return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString().slice(0, 10);
+}
+
+export default function NewsView({
+  onSelectNews,
+  onNavigate,
+  initialCategory = 'all',
+  intentSeq = 0,
+}: NewsViewProps) {
+  const categories = ['all', ...Array.from(new Set(NEWS_STORIES_LATEST_FIRST.map((item) => item.category)))];
+
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
-  const categories = ['all', 'Policy Dossier', 'Field Milestone', 'Solidarity Action'];
+  // Nav categories are slugs derived from the visible labels, so the menu and
+  // the filter pills can never drift. An unknown slug falls back to "all".
+  useEffect(() => {
+    if (initialCategory === 'all') {
+      setSelectedCategory('all');
+      return;
+    }
+    const match = categories.find(
+      (category) => category !== 'all' && slugify(category) === initialCategory
+    );
+    setSelectedCategory(match ?? 'all');
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- categories is derived from static data
+  }, [initialCategory, intentSeq]);
 
-  const filteredNews = NEWS_STORIES.filter((item) => {
+  const filteredNews = NEWS_STORIES_LATEST_FIRST.filter((item) => {
     const matchesCat = selectedCategory === 'all' || item.category === selectedCategory;
     const matchesSearch =
       item.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -53,15 +83,16 @@ export default function NewsView({ onSelectNews, onNavigate }: NewsViewProps) {
             {/* Search Input */}
             <div className="w-full md:w-72">
               <div className="relative">
-                <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline text-[20px]">
+                <span aria-hidden="true" className="material-symbols-outlined absolute start-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-[20px]">
                   search
                 </span>
                 <input
                   type="text"
+                  aria-label="Search briefings"
                   placeholder="Search briefings..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2 rounded-full bg-surface-container-low text-on-surface font-body-sm text-body-sm focus:outline-none focus:ring-2 focus:ring-secondary/40 border border-muted-border"
+                  className="w-full ps-10 pe-4 py-2 rounded-full bg-surface-container-low text-on-surface font-body-sm text-body-sm focus:outline-none focus:ring-2 focus:ring-secondary/40 border border-muted-border"
                 />
               </div>
             </div>
@@ -74,7 +105,7 @@ export default function NewsView({ onSelectNews, onNavigate }: NewsViewProps) {
                 key={cat}
                 type="button"
                 onClick={() => setSelectedCategory(cat)}
-                className={`px-4 py-1.5 rounded-full font-label-sm text-label-sm whitespace-nowrap transition-colors cursor-pointer ${
+                className={`px-4 py-2.5 min-h-[44px] inline-flex items-center rounded-full font-label-sm text-label-sm whitespace-nowrap transition-colors cursor-pointer ${
                   selectedCategory === cat
                     ? 'bg-primary text-on-primary font-bold'
                     : 'bg-surface-container-low text-on-surface-variant hover:text-primary hover:bg-surface-container border border-muted-border'
@@ -90,7 +121,14 @@ export default function NewsView({ onSelectNews, onNavigate }: NewsViewProps) {
       {/* Dispatches List */}
       <section className="max-w-7xl mx-auto px-6 lg:px-12 py-14 w-full">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          {filteredNews.map((story) => (
+          {filteredNews.length === 0 && (
+            <p className="font-body-md text-body-md text-on-surface-variant col-span-full text-center py-12">
+              No dispatches in this category yet.
+            </p>
+          )}
+          {filteredNews.map((story) => {
+            const dateTime = toDateTime(story.date);
+            return (
             <article
               key={story.id}
               className="bg-surface-crisp rounded-3xl p-7 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col justify-between border border-muted-border group"
@@ -100,15 +138,18 @@ export default function NewsView({ onSelectNews, onNavigate }: NewsViewProps) {
                   <span className="px-3 py-1 rounded-full bg-surface-container-high text-primary font-label-sm text-[11px] font-bold">
                     {story.category}
                   </span>
-                  <span className="font-body-sm text-[12px] text-outline">{story.readTime}</span>
+                  <span className="font-body-sm text-[12px] text-on-surface-variant">{story.readTime}</span>
                 </div>
-                <time className="block font-label-sm text-[12px] text-secondary font-semibold">
-                  {story.date}
-                </time>
-                <h2
-                  onClick={() => onSelectNews(story)}
-                  className="font-headline-sm text-headline-sm text-primary group-hover:text-secondary transition-colors cursor-pointer font-bold leading-snug"
-                >
+                {dateTime ? (
+                  <time dateTime={dateTime} className="block font-label-sm text-[12px] text-secondary font-semibold">
+                    {story.date}
+                  </time>
+                ) : (
+                  <span className="block font-label-sm text-[12px] text-secondary font-semibold">
+                    {story.date}
+                  </span>
+                )}
+                <h2 className="font-headline-sm text-headline-sm text-primary transition-colors font-bold leading-snug">
                   {story.title}
                 </h2>
                 <p className="font-body-sm text-on-surface-variant text-[13px] leading-relaxed">
@@ -119,17 +160,18 @@ export default function NewsView({ onSelectNews, onNavigate }: NewsViewProps) {
               <div className="pt-6 mt-4 border-t border-muted-border/60">
                 <button
                   onClick={() => onSelectNews(story)}
-                  className="text-secondary hover:text-primary font-label-sm text-label-sm font-bold flex items-center gap-1.5 cursor-pointer"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 text-secondary hover:text-primary font-label-sm text-label-sm font-bold cursor-pointer"
                   type="button"
                 >
                   <span>Read Complete Dossier</span>
-                  <span className="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform">
+                  <span aria-hidden="true" className="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform rtl:rotate-180">
                     arrow_forward
                   </span>
                 </button>
               </div>
             </article>
-          ))}
+            );
+          })}
         </div>
       </section>
     </div>

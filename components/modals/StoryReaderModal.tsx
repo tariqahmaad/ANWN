@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Story } from '@/lib/data';
 import { useToast } from '@/components/Toast';
+import { useModalA11y } from '@/lib/useModalA11y';
 
 interface StoryReaderModalProps {
   story: Story | null;
@@ -18,24 +19,11 @@ export default function StoryReaderModal({
 }: StoryReaderModalProps) {
   const { showToast } = useToast();
   const [fontSize, setFontSize] = useState<'normal' | 'large' | 'xlarge'>('normal');
-  const [isPlayingAudio, setIsPlayingAudio] = useState(false);
-  const [audioProgress, setAudioProgress] = useState(0);
 
-  useEffect(() => {
-    let interval: NodeJS.Timeout;
-    if (isPlayingAudio) {
-      interval = setInterval(() => {
-        setAudioProgress((prev) => {
-          if (prev >= 100) {
-            setIsPlayingAudio(false);
-            return 0;
-          }
-          return prev + 2;
-        });
-      }, 500);
-    }
-    return () => clearInterval(interval);
-  }, [isPlayingAudio]);
+  const panelRef = useModalA11y<HTMLDivElement>({
+    open: Boolean(story),
+    onClose,
+  });
 
   if (!story) return null;
 
@@ -46,16 +34,19 @@ export default function StoryReaderModal({
     }
   };
 
-  const handleShareStory = () => {
-    if (navigator.share) {
-      navigator.share({
-        title: story.title,
-        text: story.pullQuote,
-        url: window.location.href,
-      }).catch(() => {});
-    } else {
-      navigator.clipboard?.writeText(window.location.href);
-      showToast('Story link copied to clipboard!', 'success', 'share');
+  const handleShareStory = async () => {
+    // No per-view URLs exist in this prototype, so sharing the address bar
+    // would share the homepage. Share the story itself instead.
+    const text = `${story.title} — ${story.personName}, ${story.province}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: story.title, text });
+      } else {
+        await navigator.clipboard.writeText(text);
+        showToast('Story summary copied to clipboard.', 'success', 'share');
+      }
+    } catch {
+      showToast('Sharing was cancelled.', 'info', 'share');
     }
   };
 
@@ -78,6 +69,11 @@ export default function StoryReaderModal({
         />
 
         <motion.div
+          ref={panelRef}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="story-reader-title"
+          tabIndex={-1}
           initial={{ opacity: 0, y: 30, scale: 0.96 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 20, scale: 0.96 }}
@@ -90,7 +86,7 @@ export default function StoryReaderModal({
               <span className="px-2.5 py-1 rounded-full bg-secondary-fixed text-primary text-[11px] font-bold">
                 {story.province} Province
               </span>
-              <span className="text-xs text-outline font-medium hidden sm:inline">
+              <span className="text-xs text-on-surface-variant font-medium hidden sm:inline">
                 Verified Autonomous Voice
               </span>
             </div>
@@ -103,8 +99,9 @@ export default function StoryReaderModal({
                   type="button"
                   onClick={() => setFontSize('normal')}
                   className={`px-2 py-0.5 text-xs font-semibold rounded cursor-pointer ${
-                    fontSize === 'normal' ? 'bg-primary text-white' : 'text-outline hover:text-primary'
+                    fontSize === 'normal' ? 'bg-primary text-white' : 'text-on-surface-variant hover:text-primary'
                   }`}
+                  aria-label="Normal font size"
                   title="Normal font size"
                 >
                   A
@@ -113,8 +110,9 @@ export default function StoryReaderModal({
                   type="button"
                   onClick={() => setFontSize('large')}
                   className={`px-2 py-0.5 text-xs font-semibold rounded cursor-pointer ${
-                    fontSize === 'large' ? 'bg-primary text-white' : 'text-outline hover:text-primary'
+                    fontSize === 'large' ? 'bg-primary text-white' : 'text-on-surface-variant hover:text-primary'
                   }`}
+                  aria-label="Larger font size"
                   title="Larger font size"
                 >
                   A+
@@ -123,8 +121,9 @@ export default function StoryReaderModal({
                   type="button"
                   onClick={() => setFontSize('xlarge')}
                   className={`px-2 py-0.5 text-xs font-semibold rounded cursor-pointer ${
-                    fontSize === 'xlarge' ? 'bg-primary text-white' : 'text-outline hover:text-primary'
+                    fontSize === 'xlarge' ? 'bg-primary text-white' : 'text-on-surface-variant hover:text-primary'
                   }`}
+                  aria-label="Extra large font size"
                   title="Extra large font size"
                 >
                   A++
@@ -135,20 +134,22 @@ export default function StoryReaderModal({
               <button
                 type="button"
                 onClick={handleShareStory}
-                className="p-1.5 rounded-lg bg-surface border border-muted-border text-outline hover:text-primary transition-colors cursor-pointer"
+                aria-label="Share story"
+                className="p-1.5 rounded-lg bg-surface border border-muted-border text-on-surface-variant hover:text-primary transition-colors cursor-pointer"
                 title="Share Story"
               >
-                <span className="material-symbols-outlined text-lg">share</span>
+                <span aria-hidden="true" className="material-symbols-outlined text-lg">share</span>
               </button>
 
               {/* Close */}
               <button
                 type="button"
                 onClick={onClose}
-                className="p-1.5 rounded-lg bg-surface border border-muted-border text-outline hover:text-primary transition-colors cursor-pointer"
+                aria-label="Close dialog"
+                className="h-11 w-11 flex items-center justify-center rounded-lg bg-surface border border-muted-border text-on-surface-variant hover:text-primary transition-colors cursor-pointer"
                 title="Close"
               >
-                <span className="material-symbols-outlined text-lg">close</span>
+                <span aria-hidden="true" className="material-symbols-outlined text-lg">close</span>
               </button>
             </div>
           </div>
@@ -160,57 +161,37 @@ export default function StoryReaderModal({
               <div className="text-secondary font-semibold text-xs tracking-wider uppercase mb-1">
                 Field Narrative
               </div>
-              <h2 className="font-headline-lg text-2xl sm:text-3xl text-primary font-bold">
+              <h2 id="story-reader-title" className="font-headline-lg text-2xl sm:text-3xl text-primary font-bold">
                 {story.title}
               </h2>
-              <div className="flex items-center gap-3 mt-2 text-sm text-outline">
+              <div className="flex items-center gap-3 mt-2 text-sm text-on-surface-variant">
                 <span className="font-semibold text-primary">{story.personName}</span>
                 <span>•</span>
                 <span>{story.province} Hub</span>
                 <span>•</span>
-                <span className="text-teal font-medium">Documented 2024</span>
+                <span className="text-tertiary-container font-medium">Documented {story.date}</span>
               </div>
             </div>
 
-            {/* Simulated Audio Narration Snippet Player */}
-            <div className="p-4 rounded-2xl bg-secondary-fixed/30 border border-secondary/20 flex flex-col sm:flex-row items-center gap-4">
-              <button
-                type="button"
-                onClick={() => {
-                  setIsPlayingAudio(!isPlayingAudio);
-                  if (!isPlayingAudio) {
-                    showToast('Playing anonymized oral testimony snippet', 'info', 'volume_up');
-                  }
-                }}
-                className="w-12 h-12 rounded-full bg-primary text-white flex items-center justify-center shrink-0 shadow-md hover:bg-secondary transition-colors cursor-pointer"
-              >
-                <span className="material-symbols-outlined text-2xl">
-                  {isPlayingAudio ? 'pause' : 'play_arrow'}
-                </span>
-              </button>
-              <div className="w-full">
-                <div className="flex items-center justify-between text-xs font-semibold text-primary mb-1">
-                  <span>Oral History Audio Snippet (Voice-Altered for Safety)</span>
-                  <span>{isPlayingAudio ? `0:${String(Math.floor(audioProgress * 0.25)).padStart(2, '0')}` : '0:25'}</span>
-                </div>
-                <div className="w-full bg-surface-container-high h-2 rounded-full overflow-hidden">
-                  <div
-                    className="bg-secondary h-full transition-all duration-300 rounded-full"
-                    style={{ width: `${audioProgress}%` }}
-                  />
-                </div>
-                <p className="text-[11px] text-outline mt-1">
-                  Recorded in strict compliance with FR-38 anonymization protocols.
+            {/* Audio narration is not produced for the prototype. */}
+            <div className="p-4 rounded-2xl bg-surface-container border border-muted-border flex items-start gap-3">
+              <span aria-hidden="true" className="material-symbols-outlined text-tertiary-container text-xl shrink-0">
+                volume_off
+              </span>
+              <div>
+                <p className="text-xs font-semibold text-primary">Audio narration not available in this preview</p>
+                <p className="text-[11px] text-on-surface-variant mt-0.5 leading-relaxed">
+                  Voice-altered oral testimony will be published once the participant has approved the recording.
                 </p>
               </div>
             </div>
 
             {/* Pull Quote Spotlight Box */}
-            <div className="relative p-6 rounded-2xl bg-surface-container border-l-4 border-secondary shadow-sm">
-              <span className="material-symbols-outlined text-4xl text-secondary/30 absolute top-4 right-4">
+            <div className="relative p-6 rounded-2xl bg-surface-container border-s-4 border-secondary shadow-sm">
+              <span aria-hidden="true" className="material-symbols-outlined text-4xl text-secondary/30 absolute top-4 right-4">
                 format_quote
               </span>
-              <p className="font-serif italic text-lg sm:text-xl text-primary font-medium leading-relaxed pr-8">
+              <p className="font-serif italic text-lg sm:text-xl text-primary font-medium leading-relaxed pe-8">
                 &ldquo;{story.pullQuote}&rdquo;
               </p>
               <div className="mt-3 flex items-center justify-between pt-2 border-t border-muted-border/60">
@@ -220,7 +201,7 @@ export default function StoryReaderModal({
                   onClick={handleCopyQuote}
                   className="inline-flex items-center gap-1 text-xs text-primary hover:text-secondary font-semibold cursor-pointer"
                 >
-                  <span className="material-symbols-outlined text-sm">content_copy</span>
+                  <span aria-hidden="true" className="material-symbols-outlined text-sm">content_copy</span>
                   <span>Copy Quote</span>
                 </button>
               </div>
@@ -233,13 +214,13 @@ export default function StoryReaderModal({
             </div>
 
             {/* Safeguard & Verification Footer */}
-            <div className="p-4 rounded-xl bg-surface-container-low border border-muted-border text-xs text-outline space-y-1">
+            <div className="p-4 rounded-xl bg-surface-container-low border border-muted-border text-xs text-on-surface-variant space-y-1">
               <div className="flex items-center gap-1.5 text-primary font-bold">
-                <span className="material-symbols-outlined text-teal text-base">verified_user</span>
-                <span>Consent & Verification Compliance (FR-38)</span>
+                <span aria-hidden="true" className="material-symbols-outlined text-tertiary-container text-base">verified_user</span>
+                <span>Consent &amp; Publication Standards</span>
               </div>
               <p>
-                Consent was granted by {story.personName} with informed understanding of global publication. Personal identifying identifiers, home coordinates, and facial imagery are preserved with digital privacy protections.
+                Published under documented, informed consent, with a pseudonym and province-level location only. Identifiers, home coordinates, and facial imagery are withheld from publication.
               </p>
             </div>
           </div>
@@ -262,7 +243,7 @@ export default function StoryReaderModal({
               className="px-6 py-2.5 rounded-full bg-primary hover:bg-secondary text-white text-xs font-bold shadow-md transition-colors cursor-pointer inline-flex items-center gap-1.5"
             >
               <span>Explore Associated Program</span>
-              <span className="material-symbols-outlined text-sm">arrow_forward</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-sm">arrow_forward</span>
             </button>
           </div>
         </motion.div>

@@ -22,44 +22,65 @@ starts from; keep it running untouched while §§1–8 are implemented around/ov
 ```
 anwn-prototype/                    # current repo layout (as-built)
 ├── app/
-│   ├── layout.tsx                 # <html lang="en">, Google-Fonts <link>s, global metadata (single title)
-│   ├── page.tsx                   # 'use client' state router (currentPath) + AnimatePresence transitions
-│   └── globals.css                # Tailwind v4 @theme tokens + typography utilities
+│   ├── layout.tsx                 # self-hosted next/font faces + local Material Symbols, metadata
+│   ├── page.tsx                   # 'use client' state router + AnimatePresence + skip link
+│   └── globals.css                # @theme tokens, two brand gradients, typography, RTL rules
 ├── components/
 │   ├── Navbar.tsx / Footer.tsx / Toast.tsx
+│   ├── LanguageSwitcher.tsx       # shared EN/دری/پښتو control
+│   ├── TranslationNotice.tsx      # dismissible per-page fallback notice (docs/04 §2)
+│   ├── BrandImage.tsx             # <img> with the branded fallback panel (O5 images)
 │   ├── views/                     # 10 views: Home, About, Programs, Donate, Stories,
 │   │                              # Partners, News, Resources, Gallery, Contact
+│   ├── sections/                  # Directive sections: HybridDelivery, OurGoal,
+│   │                              # SecurityPrivacy, DonorValue, ReachExplorer
 │   └── modals/                    # 10 modals: ProgramDetail, LeaderDetail, Document,
-│                                  # DonationConfirmation, Volunteer, Partner, Search (Cmd+K),
-│                                  # StoryReader, PledgeCertificate, Lightbox (keyboard nav)
+│                                  # NewsReader, Volunteer, Partner, Search (⌘K),
+│                                  # StoryReader, PledgeCertificate, Lightbox
 ├── lib/
-│   ├── data.ts                    # ALL content: 7 TS interfaces + 8 typed collections
+│   ├── data.ts                    # ALL content: 8 TS interfaces + 9 typed collections
 │   │                              # (LEADERSHIP_TEAM, LIVELIHOOD_MODELS M1–M8, PROGRAMS_DATA,
-│   │                              # SUCCESS_STORIES, NEWS_STORIES, RESOURCES_DATA,
-│   │                              # PARTNERS_DATA, TRANSLATIONS en/fa/ps)
-│   └── utils.ts
-├── hooks/use-mobile.ts
-└── next.config.ts                 # output: 'standalone'; picsum + lh3 remote images
+│   │                              # SUCCESS_STORIES, NEWS_STORIES, RESOURCES_DATA, DOCUMENTS,
+│   │                              #  PARTNERS_DATA, TRANSLATIONS en/fa/ps)
+│   ├── strategy.ts                # directive copy, metrics, allocation, partnership tiers
+│   └── useModalA11y.ts            # shared dialog contract: Esc, focus trap, scroll lock
+└── next.config.ts                 # picsum + lh3 remote images (standalone output removed —
+                                   # symlink trace fails on Windows without Developer Mode)
 ```
 
 Key as-built facts (verified against code — see coverage in [02 §15](02-requirements.md#15-implementation-coverage--current-prototype-2026-09-28)):
 
 - **Routing:** `currentPath` React state in `app/page.tsx` (`home | about-us | programs | donate
   | stories | partners | news-events | resources | gallery | contact`). No URLs per view, no
-  locale URL segments — nothing is deep-linkable or shareable yet (FR-33, NFR-4 gap).
+  locale URL segments — nothing is deep-linkable or shareable yet (FR-33, NFR-4 gap). A
+  navigation target may carry two optional suffixes, resolved by the same state router:
+  `#section` scrolls to an element id once the view mounts (with a top-of-page fallback), and
+  `?key=value` sets a view-level intent — `news-events?cat=<category-slug>` selects a dispatch
+  category, `programs?tab=<core|livelihoods|ladder|calculator>` selects a programs tab, and
+  `programs?program=<id>` opens that program's detail dialog. Unknown values fall back to the
+  view's default. This is what makes the nav sub-items land on the thing they name; it is not a
+  URL scheme.
 - **i18n:** client-side `TRANSLATIONS` dictionary, locales **`en | fa | ps`** (note: `fa`, not
-  the spec's `fa-AF` — rename at migration), `dir="rtl"` toggled on the root div. Fonts via
-  Google-Fonts `<link>` (Montserrat, Playfair Display, Noto Sans Arabic) — **not** next/font
-  self-hosted, no Nastaliq for Dari headings yet (ADR-006 / NFR-3 gap; also a third-party
-  request under NFR-6).
-- **Donations:** already compliant with ADR-008 — informational amounts + pledge simulation,
-  no frequency toggle, no payments, no card data (FR-49/50/54 ✅).
-- **Forms:** contact/volunteer/pledge are client-side simulations (toast + receipt code) with a
-  `mailto:` fallback link — no delivery (FR-57 gap).
+  the spec's `fa-AF` — rename at migration). The active locale now drives
+  `document.documentElement.lang`/`dir`; Arabic-script typography swaps in `globals.css`.
+  Long-form body copy is still English: a dismissible `TranslationNotice` explains the fallback
+  on every page (docs/04 §2 policy). `OUR_GOAL_COPY` is fully trilingual.
+- **Fonts:** self-hosted via `next/font` (Montserrat, Playfair Display, Noto Sans Arabic) plus a
+  vendored Material Symbols woff2 — no runtime Google-Fonts request (ADR-006 / NFR-6 ✅).
+- **Donations:** compliant with ADR-008 — informational amounts + pledge simulation, no
+  frequency toggle, no payments, no card data (FR-49/50/54 ✅). Bank/routing details are never
+  published; wire instructions are issued by the fiscal sponsor on request.
+- **Forms:** contact/volunteer/pledge are client-side simulations whose copy says so — no
+  delivery, no receipt (FR-57 gap). No PGP key or Signal fingerprint is published.
 - **Admin:** the prototype's mock `AdminView` CMS was **removed 2026-09-28** (all routes, nav,
   footer, and translation keys deleted). Admin v1 = Payload per [11](11-admin-backend.md),
   not started.
-- **Media:** placeholder images via `picsum.photos` (O5 real photography still open).
+- **Media:** remote placeholder images (`lh3.googleusercontent.com`) rendered through
+  `BrandImage`, which swaps a local brand panel when a placeholder id fails so no card
+  renders as an empty frame; real consented photography is O5 and still open. Story cards
+  suppress portraits for pseudonymised stories.
+- **Accessibility:** all 10 modals use `useModalA11y` (role=dialog, Esc, focus trap/return,
+  scroll lock); skip link and `aria-live` toasts are in place (NFR-2 baseline).
 - **Deps not in the spec baseline:** `motion` (animation; ADR-010 preferred CSS-only),
   `@google/genai` (AI-Studio applet heritage — remove if unused at migration), `firebase-tools`
   devDependency (unused — remove at migration).

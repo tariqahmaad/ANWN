@@ -5,6 +5,7 @@ import { LEADERSHIP_TEAM, Leader } from '@/lib/data';
 import OurGoalSection from '@/components/sections/OurGoalSection';
 import SecurityPrivacySection from '@/components/sections/SecurityPrivacySection';
 import DonorValueSection from '@/components/sections/DonorValueSection';
+import BrandImage from '@/components/BrandImage';
 
 interface AboutViewProps {
   lang: 'en' | 'fa' | 'ps';
@@ -12,7 +13,6 @@ interface AboutViewProps {
   onSelectLeader: (leader: Leader) => void;
   onOpenDocument: (docType: string) => void;
   onOpenPartner: () => void;
-  onOpenContactLeader: (leader: Leader) => void;
 }
 
 export default function AboutView({
@@ -21,7 +21,6 @@ export default function AboutView({
   onSelectLeader,
   onOpenDocument,
   onOpenPartner,
-  onOpenContactLeader,
 }: AboutViewProps) {
   const scrollToRoadmap = () => {
     const el = document.getElementById('roadmap');
@@ -59,7 +58,7 @@ export default function AboutView({
           {/* Quick Trust Indicators */}
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-surface-container-low shadow-sm border border-muted-border">
-              <span className="material-symbols-outlined text-teal-accent text-lg">verified_user</span>
+              <span className="material-symbols-outlined text-tertiary-container text-lg">verified_user</span>
               <span className="font-label-sm text-label-sm text-on-surface font-semibold">
                 Registered Non-Governmental Entity
               </span>
@@ -80,7 +79,7 @@ export default function AboutView({
           {/* Left Content Column */}
           <div className="lg:col-span-6 flex flex-col gap-6">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-surface-container-high text-primary self-start font-label-sm text-label-sm border border-secondary-fixed">
-              <span className="material-symbols-outlined text-sm text-teal-accent">spa</span>
+              <span className="material-symbols-outlined text-sm text-tertiary-container">spa</span>
               <span className="font-semibold">Grassroots Solidarity & Sovereignty</span>
             </div>
 
@@ -117,7 +116,7 @@ export default function AboutView({
                 </span>
               </div>
               <div className="bg-surface-crisp p-4 rounded-xl shadow-sm flex flex-col gap-1 border border-muted-border">
-                <span className="font-stat-counter text-stat-counter text-teal-accent font-bold">
+                <span className="font-stat-counter text-stat-counter text-tertiary-container font-bold">
                   15k+
                 </span>
                 <span className="font-label-sm text-[11px] text-on-surface-variant uppercase tracking-wider font-semibold">
@@ -151,14 +150,14 @@ export default function AboutView({
           <div className="lg:col-span-6 relative">
             <div className="relative bg-surface-crisp p-3 rounded-3xl shadow-xl border border-muted-border">
               <div className="overflow-hidden rounded-2xl relative aspect-[4/3]">
-                <img
+                <BrandImage
                   alt="Strategic Planning Session - ANWN Consultative Council"
                   className="w-full h-full object-cover object-center"
                   src="https://lh3.googleusercontent.com/aida-public/AB6AXuD59iv-lgaWv19A3PVwk0YWkxYRumFne60AwEi-_Imh7iYKKb75qV4Bant23gh5mzVCFIgdb4QCF6M46dou3wbTcLrlMukwtupFS6jM89SwTktU1kjkuW4_ycH4jxMh7cZKs_m9Lm9dCGKP4k4od2rIoxyjWbr7cLi1uu5emWWXDUvOxoE95Y-HNAOVz4ojytlX8eYNswgPRSxXEk_iLGo4U6yb9cdoReRyIxIVFge5ON8PKZUeC57vAf6xN1sno2rgXw"
                   referrerPolicy="no-referrer"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-primary/85 via-transparent to-transparent" />
-                <div className="absolute bottom-4 left-4 right-4 text-on-primary flex items-center justify-between">
+                <div className="absolute bottom-4 start-4 end-4 text-on-primary flex items-center justify-between">
                   <div className="flex items-center gap-2.5">
                     <div className="w-8 h-8 rounded-full bg-teal-accent/30 backdrop-blur-md flex items-center justify-center border border-white/30">
                       <span className="material-symbols-outlined text-surface-crisp text-sm">
@@ -182,7 +181,7 @@ export default function AboutView({
             </div>
 
             {/* Floating Accent Quote Tag */}
-            <div className="hidden sm:flex absolute -bottom-6 -left-6 bg-primary text-on-primary p-5 rounded-2xl shadow-xl max-w-xs flex-col gap-2 border border-secondary/40">
+            <div className="hidden sm:flex absolute -bottom-6 -start-6 bg-primary text-on-primary p-5 rounded-2xl shadow-xl max-w-xs flex-col gap-2 border border-secondary/40">
               <div className="flex items-center gap-2 text-mint-soft">
                 <span className="material-symbols-outlined text-sm">format_quote</span>
                 <span className="font-label-sm text-label-sm tracking-wide uppercase font-bold">
@@ -202,7 +201,7 @@ export default function AboutView({
       <OurGoalSection variant="compact" locale={lang} onNavigate={onNavigate} />
 
       {/* Section: Journey / Milestones (Roadmap) */}
-      <section className="w-full bg-canvas-tinted py-16 px-6 lg:px-12 border-y border-muted-border" id="roadmap">
+      <section className="w-full bg-canvas-tinted py-16 px-6 lg:px-12 border-y border-muted-border scroll-mt-[140px]" id="roadmap">
         <div className="max-w-7xl mx-auto flex flex-col gap-12">
           {/* Section Header */}
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
@@ -275,10 +274,10 @@ export default function AboutView({
             {/* Milestone 3 */}
             <div className="bg-surface-crisp rounded-2xl p-6 shadow-sm hover:shadow-md transition-all flex flex-col justify-between gap-6 relative border border-muted-border">
               <div className="flex items-center justify-between">
-                <div className="w-12 h-12 rounded-xl bg-surface-container-high flex items-center justify-center text-teal-accent">
+                <div className="w-12 h-12 rounded-xl bg-surface-container-high flex items-center justify-center text-tertiary-container">
                   <span className="material-symbols-outlined text-2xl">gavel</span>
                 </div>
-                <span className="font-stat-counter text-stat-counter text-teal-accent font-bold">2020</span>
+                <span className="font-stat-counter text-stat-counter text-tertiary-container font-bold">2020</span>
               </div>
               <div className="flex flex-col gap-2">
                 <h3 className="font-headline-sm text-headline-sm text-primary font-bold">
@@ -290,7 +289,7 @@ export default function AboutView({
                 </p>
               </div>
               <div className="pt-2">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container text-teal-accent font-label-sm text-[11px] font-semibold">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container text-tertiary-container font-label-sm text-[11px] font-semibold">
                   <span className="w-1.5 h-1.5 rounded-full bg-primary" />
                   National Human Rights Briefs
                 </span>
@@ -459,7 +458,10 @@ export default function AboutView({
       </section>
 
       {/* Section: Leadership & Advisory Board */}
-      <section className="max-w-7xl mx-auto px-6 lg:px-12 py-20 w-full">
+      <section
+        id="leadership"
+        className="max-w-7xl mx-auto px-6 lg:px-12 py-20 w-full scroll-mt-[140px]"
+      >
         <div className="flex flex-col gap-12">
           {/* Section Intro */}
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
@@ -485,22 +487,19 @@ export default function AboutView({
                 className="bg-surface-crisp rounded-3xl p-5 shadow-sm hover:shadow-xl transition-all flex flex-col gap-4 border border-muted-border group"
               >
                 <div className="overflow-hidden rounded-2xl aspect-[4/5] bg-surface-container-high relative">
-                  <img
+                  <BrandImage
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                     alt={leader.name}
                     src={leader.image}
                     referrerPolicy="no-referrer"
                   />
-                  <div className="absolute top-3 right-3 bg-primary/80 backdrop-blur-md px-2.5 py-1 rounded-full text-surface-crisp font-label-sm text-[10px] font-semibold border border-white/20">
+                  <div className="absolute top-3 end-3 bg-primary/80 backdrop-blur-md px-2.5 py-1 rounded-full text-surface-crisp font-label-sm text-[10px] font-semibold border border-white/20">
                     {leader.wing}
                   </div>
                 </div>
 
                 <div className="flex flex-col gap-1">
-                  <h3
-                    onClick={() => onSelectLeader(leader)}
-                    className="font-headline-sm text-headline-sm text-primary hover:text-secondary transition-colors cursor-pointer font-bold"
-                  >
+                  <h3 className="font-headline-sm text-headline-sm text-primary font-bold">
                     {leader.name}
                   </h3>
                   <span className="font-label-md text-label-md text-secondary font-semibold">
@@ -512,23 +511,30 @@ export default function AboutView({
                 </div>
 
                 <div className="pt-3 mt-auto flex items-center justify-between border-t border-muted-border/60">
-                  <span className="font-label-sm text-[11px] text-outline">{leader.location}</span>
+                  <span className="font-label-sm text-[11px] text-on-surface-variant">{leader.location}</span>
                   <div className="flex items-center gap-2 text-on-surface-variant">
-                    <button
-                      onClick={() => onOpenContactLeader(leader)}
-                      className="w-8 h-8 rounded-full bg-surface-container flex items-center justify-center hover:bg-primary hover:text-on-primary transition-colors cursor-pointer"
-                      title={`Send Encrypted Note to ${leader.name}`}
-                      type="button"
-                    >
-                      <span className="material-symbols-outlined text-[16px]">mail</span>
-                    </button>
+                    {leader.email && (
+                      <a
+                        href={`mailto:${leader.email}`}
+                        className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-surface-container hover:bg-primary hover:text-on-primary transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary"
+                        aria-label={`Email ${leader.name} at ${leader.email}`}
+                        title={`Email ${leader.email}`}
+                      >
+                        <span aria-hidden="true" className="material-symbols-outlined text-[16px]">
+                          mail
+                        </span>
+                      </a>
+                    )}
                     <button
                       onClick={() => onSelectLeader(leader)}
-                      className="w-8 h-8 rounded-full bg-surface-container flex items-center justify-center hover:bg-primary hover:text-on-primary transition-colors cursor-pointer"
+                      className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-surface-container hover:bg-primary hover:text-on-primary transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary"
+                      aria-label={`View profile: ${leader.name}`}
                       title="View Institutional Profile & Credentials"
                       type="button"
                     >
-                      <span className="material-symbols-outlined text-[16px]">id_card</span>
+                      <span aria-hidden="true" className="material-symbols-outlined text-[16px]">
+                        id_card
+                      </span>
                     </button>
                   </div>
                 </div>

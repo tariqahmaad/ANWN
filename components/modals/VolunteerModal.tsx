@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useModalA11y } from '@/lib/useModalA11y';
 
 interface VolunteerModalProps {
   isOpen: boolean;
@@ -13,6 +14,20 @@ export default function VolunteerModal({ isOpen, onClose }: VolunteerModalProps)
   const [skills, setSkills] = useState<string[]>([]);
   const [hours, setHours] = useState('2-4 hours / week');
   const [submitted, setSubmitted] = useState(false);
+
+  const panelRef = useModalA11y<HTMLDivElement>({
+    open: isOpen,
+    onClose,
+  });
+
+  useEffect(() => {
+    if (isOpen) return;
+    setName('');
+    setEmail('');
+    setSkills([]);
+    setHours('2-4 hours / week');
+    setSubmitted(false);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -44,6 +59,11 @@ export default function VolunteerModal({ isOpen, onClose }: VolunteerModalProps)
       onClick={onClose}
     >
       <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="volunteer-modal-title"
+        tabIndex={-1}
         className="max-w-xl w-full bg-surface-crisp rounded-3xl overflow-hidden shadow-2xl border border-muted-border my-8 flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
@@ -52,7 +72,7 @@ export default function VolunteerModal({ isOpen, onClose }: VolunteerModalProps)
             <span className="font-label-sm text-[11px] font-bold text-secondary uppercase tracking-widest block">
               Decentralized Solidarity
             </span>
-            <h2 className="font-headline-sm text-headline-sm text-primary font-bold mt-0.5">
+            <h2 id="volunteer-modal-title" className="font-headline-sm text-headline-sm text-primary font-bold mt-0.5">
               Volunteer with ANWN
             </h2>
             <p className="font-body-sm text-xs text-on-surface-variant mt-1">
@@ -63,9 +83,10 @@ export default function VolunteerModal({ isOpen, onClose }: VolunteerModalProps)
           <button
             type="button"
             onClick={onClose}
-            className="w-9 h-9 rounded-full bg-surface-crisp hover:bg-surface text-primary flex items-center justify-center transition-colors shadow-sm cursor-pointer border border-muted-border shrink-0 ml-4"
+            aria-label="Close dialog"
+            className="h-11 w-11 rounded-full bg-surface-crisp hover:bg-surface text-primary flex items-center justify-center transition-colors shadow-sm cursor-pointer border border-muted-border shrink-0 ms-4"
           >
-            <span className="material-symbols-outlined text-xl">close</span>
+            <span aria-hidden="true" className="material-symbols-outlined text-xl">close</span>
           </button>
         </div>
 
@@ -73,25 +94,27 @@ export default function VolunteerModal({ isOpen, onClose }: VolunteerModalProps)
           {submitted ? (
             <div className="py-8 text-center space-y-3">
               <div className="w-14 h-14 rounded-full bg-teal-accent/20 text-teal-accent flex items-center justify-center mx-auto">
-                <span className="material-symbols-outlined text-3xl">how_to_reg</span>
+                <span aria-hidden="true" className="material-symbols-outlined text-3xl">how_to_reg</span>
               </div>
               <h3 className="font-headline-sm text-primary font-bold">Application Received</h3>
               <p className="font-body-sm text-on-surface-variant max-w-sm mx-auto text-xs leading-relaxed">
                 Thank you, <strong className="text-primary">{name}</strong>. Our volunteer coordination
                 team will review your profile and match you with an active clandestine learning pod
-                within 5 business days.
+                within five business days once this prototype is connected to the live intake service.
               </p>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-5">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block font-label-sm text-xs font-semibold text-on-surface mb-1">
+                  <label htmlFor="volunteer-name" className="block font-label-sm text-xs font-semibold text-on-surface mb-1">
                     Your Full Name *
                   </label>
                   <input
+                    id="volunteer-name"
                     type="text"
                     required
+                    aria-required="true"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="e.g. Maryam Rezaei"
@@ -99,12 +122,14 @@ export default function VolunteerModal({ isOpen, onClose }: VolunteerModalProps)
                   />
                 </div>
                 <div>
-                  <label className="block font-label-sm text-xs font-semibold text-on-surface mb-1">
+                  <label htmlFor="volunteer-email" className="block font-label-sm text-xs font-semibold text-on-surface mb-1">
                     Email Address *
                   </label>
                   <input
+                    id="volunteer-email"
                     type="email"
                     required
+                    aria-required="true"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="mentor@institution.org"
@@ -114,10 +139,10 @@ export default function VolunteerModal({ isOpen, onClose }: VolunteerModalProps)
               </div>
 
               <div>
-                <label className="block font-label-sm text-xs font-semibold text-on-surface mb-2">
+                <span id="volunteer-skills-label" className="block font-label-sm text-xs font-semibold text-on-surface mb-2">
                   Select Areas of Contribution
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                </span>
+                <div role="group" aria-labelledby="volunteer-skills-label" className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {skillOptions.map((skill) => {
                     const isChecked = skills.includes(skill);
                     return (
@@ -125,13 +150,13 @@ export default function VolunteerModal({ isOpen, onClose }: VolunteerModalProps)
                         type="button"
                         key={skill}
                         onClick={() => toggleSkill(skill)}
-                        className={`text-left p-2.5 rounded-xl border text-xs transition-colors flex items-center gap-2 cursor-pointer ${
+                        className={`text-start p-2.5 rounded-xl border text-xs transition-colors flex items-center gap-2 cursor-pointer ${
                           isChecked
                             ? 'bg-primary-container text-white border-primary'
                             : 'bg-surface-container-low text-on-surface-variant border-muted-border hover:bg-surface-container'
                         }`}
                       >
-                        <span className="material-symbols-outlined text-sm">
+                        <span aria-hidden="true" className="material-symbols-outlined text-sm">
                           {isChecked ? 'check_box' : 'check_box_outline_blank'}
                         </span>
                         <span className="line-clamp-1">{skill}</span>
@@ -142,10 +167,11 @@ export default function VolunteerModal({ isOpen, onClose }: VolunteerModalProps)
               </div>
 
               <div>
-                <label className="block font-label-sm text-xs font-semibold text-on-surface mb-1">
+                <label htmlFor="volunteer-hours" className="block font-label-sm text-xs font-semibold text-on-surface mb-1">
                   Weekly Availability
                 </label>
                 <select
+                  id="volunteer-hours"
                   value={hours}
                   onChange={(e) => setHours(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border border-muted-border text-xs focus:outline-none focus:ring-1 focus:ring-secondary"

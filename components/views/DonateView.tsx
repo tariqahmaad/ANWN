@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import React, { useRef, useState } from 'react';
 import { LIVELIHOOD_MODELS } from '@/lib/data';
+import { impactMetric } from '@/lib/strategy';
 import PledgeCertificateModal from '@/components/modals/PledgeCertificateModal';
 import { useToast } from '@/components/Toast';
 import DonorValueSection from '@/components/sections/DonorValueSection';
@@ -10,16 +10,7 @@ import SecurityPrivacySection from '@/components/sections/SecurityPrivacySection
 
 interface DonateViewProps {
   onNavigate: (path: string) => void;
-  onDonationSuccess: (details: {
-    amount: number;
-    frequency: string;
-    donorName: string;
-    email: string;
-    anonymous: boolean;
-    method: string;
-  }) => void;
   onOpenDocument: (docType: string) => void;
-  onOpenVolunteer: () => void;
   onOpenPartner: () => void;
 }
 
@@ -31,6 +22,14 @@ const CURRENCIES = [
   { code: 'AUD', symbol: 'A$', rate: 1.52 },
 ];
 
+const SUPPORT_TABS = [
+  { id: 'donate', label: 'Ways to Give (Pledge)', icon: 'favorite' },
+  { id: 'volunteer', label: 'Volunteer Your Skills', icon: 'person_add' },
+  { id: 'membership', label: 'Institutional Alliance', icon: 'handshake' },
+] as const;
+
+type SupportTabId = (typeof SUPPORT_TABS)[number]['id'];
+
 function generatePledgeCode() {
   return `ANWN-PLG-${Date.now().toString(36).toUpperCase()}`;
 }
@@ -41,13 +40,13 @@ function getFormattedPledgeDate() {
 
 export default function DonateView({
   onNavigate,
-  onDonationSuccess,
   onOpenDocument,
-  onOpenVolunteer,
   onOpenPartner,
 }: DonateViewProps) {
   const { showToast } = useToast();
-  const [activeTab, setActiveTab] = useState<'donate' | 'volunteer' | 'membership'>('donate');
+  const directCapital = impactMetric('direct-capital');
+  const [activeTab, setActiveTab] = useState<SupportTabId>('donate');
+  const tabRefs = useRef<Partial<Record<SupportTabId, HTMLButtonElement | null>>>({});
   const [selectedCurrency, setSelectedCurrency] = useState(CURRENCIES[0]);
   const [selectedAmountUSD, setSelectedAmountUSD] = useState<number | 'custom'>(100);
   const [customAmountUSD, setCustomAmountUSD] = useState<string>('500');
@@ -56,7 +55,7 @@ export default function DonateView({
   const [phone, setPhone] = useState('');
   const [notes, setNotes] = useState('');
   const [anonymous, setAnonymous] = useState(false);
-  const [pledgeSubmitted, setPledgeSubmitted] = useState(false);
+  const [slipOpen, setSlipOpen] = useState(false);
   const [certificateData, setCertificateData] = useState<{
     amount: number;
     currency: string;
@@ -143,9 +142,49 @@ export default function DonateView({
         <strong className="font-semibold text-primary">
           {selectedCurrency.symbol}{currentConvertedAmount.toLocaleString()}
         </strong>{' '}
-        directly finances verified cohort curricula, teacher stipends, and humanitarian mutual aid with zero administrative leakage.
+        directly finances verified cohort curricula, teacher stipends, and humanitarian mutual aid under audited
+        allocation.
       </>
     );
+  };
+
+  const handleTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const rtl = typeof document !== 'undefined' && document.documentElement.dir === 'rtl';
+    let nextIndex: number;
+    switch (event.key) {
+      case 'ArrowRight':
+        nextIndex = (index + (rtl ? -1 : 1) + SUPPORT_TABS.length) % SUPPORT_TABS.length;
+        break;
+      case 'ArrowLeft':
+        nextIndex = (index + (rtl ? 1 : -1) + SUPPORT_TABS.length) % SUPPORT_TABS.length;
+        break;
+      case 'Home':
+        nextIndex = 0;
+        break;
+      case 'End':
+        nextIndex = SUPPORT_TABS.length - 1;
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    const nextId = SUPPORT_TABS[nextIndex].id;
+    setActiveTab(nextId);
+    tabRefs.current[nextId]?.focus();
+  };
+
+  const scrollToPledgeForm = () => {
+    const panel = document.getElementById('panel-donate');
+    if (!panel) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    panel.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+  };
+
+  // The shared D4 tiers link to 'donate'. On this page that would be a no-op
+  // jump to the top, so the same click lands on the pledge form instead.
+  const handleValueNavigate = (path: string) => {
+    if (path === 'donate') scrollToPledgeForm();
+    else onNavigate(path);
   };
 
   const handlePledgeSubmit = (e: React.FormEvent) => {
@@ -163,17 +202,8 @@ export default function DonateView({
     };
 
     setCertificateData(cert);
-    setPledgeSubmitted(true);
-    showToast('Pledge intent recorded! You can now view your official certificate.', 'success', 'verified');
-
-    onDonationSuccess({
-      amount: currentConvertedAmount,
-      frequency: 'Pledge Intent for Direct Bank Transfer',
-      donorName: fullName || 'Anonymous Supporter',
-      email: email || 'confidential@pledge.anwn.af',
-      anonymous,
-      method: `Bank Wire via Fiscal Sponsor (${selectedCurrency.code})`,
-    });
+    setSlipOpen(true);
+    showToast('Pledge intent recorded in this browser. No payment was taken.', 'success', 'verified');
   };
 
   return (
@@ -195,10 +225,10 @@ export default function DonateView({
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
             <div>
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-secondary-fixed/20 border border-secondary-fixed/40 text-mint-soft text-xs font-semibold uppercase tracking-wider mb-3">
-                <span className="material-symbols-outlined text-[15px]">verified_user</span>
-                Direct Impact Initiative • 100% Transparent
+                <span aria-hidden="true" className="material-symbols-outlined text-[15px]">verified_user</span>
+                Pledge intent only · no online payment
               </div>
-              <h1 className="font-headline-lg text-3xl md:text-5xl font-bold tracking-tight text-surface">
+              <h1 className="font-headline-lg tracking-tight text-surface">
                 Invest in Afghan Women&apos;s Future
               </h1>
               <p className="font-body-md text-surface-variant max-w-2xl mt-3 text-base md:text-lg leading-relaxed">
@@ -221,8 +251,13 @@ export default function DonateView({
         </div>
       </section>
 
-      {/* DIRECTIVE 04 — IMPACT + ALLOCATION + TIERS (donor decision context first) */}
-      <DonorValueSection onNavigate={onNavigate} onOpenPartner={onOpenPartner} />
+      {/* DIRECTIVE 04 — IMPACT + ALLOCATION + TIERS (the CTA band is omitted:
+          the pledge form is the next block on this page) */}
+      <DonorValueSection
+        showCta={false}
+        onNavigate={handleValueNavigate}
+        onOpenPartner={onOpenPartner}
+      />
 
       {/* DIRECTIVE 03 — SECURITY & PRIVACY OVERVIEW (pledge with confidence) */}
       <SecurityPrivacySection onOpenDocument={onOpenDocument} />
@@ -230,52 +265,43 @@ export default function DonateView({
       {/* Tab Switcher */}
       <section className="bg-surface-crisp border-b border-muted-border py-3 sticky top-[120px] z-30 shadow-sm">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-12 flex items-center justify-center">
-          <div className="inline-flex p-1 bg-surface-container rounded-2xl border border-muted-border flex-wrap gap-1">
-            <button
-              type="button"
-              onClick={() => setActiveTab('donate')}
-              className={`px-5 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
-                activeTab === 'donate'
-                  ? 'bg-primary text-white shadow-sm'
-                  : 'text-outline hover:text-primary'
-              }`}
-            >
-              <span className="material-symbols-outlined text-[16px]">favorite</span>
-              <span>Ways to Give (Pledge)</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('volunteer')}
-              className={`px-5 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
-                activeTab === 'volunteer'
-                  ? 'bg-primary text-white shadow-sm'
-                  : 'text-outline hover:text-primary'
-              }`}
-            >
-              <span className="material-symbols-outlined text-[16px]">person_add</span>
-              <span>Volunteer Your Skills</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('membership')}
-              className={`px-5 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
-                activeTab === 'membership'
-                  ? 'bg-primary text-white shadow-sm'
-                  : 'text-outline hover:text-primary'
-              }`}
-            >
-              <span className="material-symbols-outlined text-[16px]">handshake</span>
-              <span>Institutional Alliance</span>
-            </button>
+          <div role="tablist" aria-label="Ways to support ANWN" className="inline-flex p-1 bg-surface-container rounded-2xl border border-muted-border flex-wrap gap-1">
+            {SUPPORT_TABS.map((tab, index) => (
+              <button
+                key={tab.id}
+                ref={(el) => {
+                  tabRefs.current[tab.id] = el;
+                }}
+                type="button"
+                role="tab"
+                id={`tab-${tab.id}`}
+                aria-selected={activeTab === tab.id}
+                aria-controls={`panel-${tab.id}`}
+                tabIndex={activeTab === tab.id ? 0 : -1}
+                onClick={() => setActiveTab(tab.id)}
+                onKeyDown={(event) => handleTabKeyDown(event, index)}
+                className={`min-h-[44px] px-5 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
+                  activeTab === tab.id
+                    ? 'bg-primary text-white shadow-sm'
+                    : 'text-on-surface-variant hover:text-primary'
+                }`}
+              >
+                <span aria-hidden="true" className="material-symbols-outlined text-[16px]">{tab.icon}</span>
+                <span>{tab.label}</span>
+              </button>
+            ))}
           </div>
         </div>
       </section>
 
       {/* Tab 1: Ways to Give & Pledge Form */}
-      {activeTab === 'donate' && (
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-12 pt-10">
+      <section
+        role="tabpanel"
+        id="panel-donate"
+        aria-labelledby="tab-donate"
+        hidden={activeTab !== 'donate'}
+        className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-12 pt-10 scroll-mt-[160px]"
+      >
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             {/* Left Console: Pledge Amount & Form */}
             <div className="lg:col-span-7 bg-surface-crisp rounded-3xl border border-muted-border p-6 sm:p-8 shadow-sm">
@@ -284,22 +310,22 @@ export default function DonateView({
                   <h2 className="font-headline-sm text-xl font-bold text-primary">
                     Informational Pledge & Impact Calculator
                   </h2>
-                  <p className="text-xs text-outline mt-0.5">
+                  <p className="text-xs text-on-surface-variant mt-0.5">
                     Select your preferred currency and tangible cohort impact milestone below
                   </p>
                 </div>
 
                 {/* Currency Switcher */}
-                <div className="flex items-center gap-1 bg-surface-container p-1 rounded-xl border border-muted-border self-start sm:self-auto">
+                <div className="flex flex-wrap items-center gap-1 bg-surface-container p-1 rounded-xl border border-muted-border self-start sm:self-auto">
                   {CURRENCIES.map((cur) => (
                     <button
                       key={cur.code}
                       type="button"
                       onClick={() => setSelectedCurrency(cur)}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                      className={`inline-flex min-h-[44px] items-center justify-center px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                         selectedCurrency.code === cur.code
                           ? 'bg-primary text-white shadow-xs'
-                          : 'text-outline hover:text-primary'
+                          : 'text-on-surface-variant hover:text-primary'
                       }`}
                     >
                       {cur.code}
@@ -347,7 +373,7 @@ export default function DonateView({
                 {/* Custom Amount Input */}
                 {selectedAmountUSD === 'custom' && (
                   <div className="mt-3 relative">
-                    <span className="absolute left-4 top-1/2 -translate-y-1/2 font-bold text-outline text-sm">
+                    <span className="absolute start-4 top-1/2 -translate-y-1/2 font-bold text-on-surface-variant text-sm">
                       {selectedCurrency.symbol}
                     </span>
                     <input
@@ -356,7 +382,7 @@ export default function DonateView({
                       value={customAmountUSD}
                       onChange={(e) => setCustomAmountUSD(e.target.value)}
                       placeholder="Enter amount"
-                      className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-muted-border bg-surface-container font-bold text-sm text-primary focus:outline-none focus:ring-2 focus:ring-secondary/40"
+                      className="w-full ps-9 pe-4 py-2.5 rounded-xl border border-muted-border bg-surface-container font-bold text-sm text-primary focus:outline-none focus:ring-2 focus:ring-secondary/40"
                     />
                   </div>
                 )}
@@ -379,7 +405,7 @@ export default function DonateView({
                       Full Name or Pseudonym *
                     </label>
                     <input
-                      type="text"
+                      id="pledge-name" name="name" autoComplete="name" type="text"
                       required
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
@@ -392,7 +418,7 @@ export default function DonateView({
                       Email for Tax Receipt *
                     </label>
                     <input
-                      type="email"
+                      id="pledge-email" name="email" autoComplete="email" type="email"
                       required
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
@@ -410,7 +436,7 @@ export default function DonateView({
                     onChange={(e) => setAnonymous(e.target.checked)}
                     className="w-4 h-4 rounded text-secondary focus:ring-secondary"
                   />
-                  <label htmlFor="anon-check" className="text-xs text-outline cursor-pointer select-none">
+                  <label htmlFor="anon-check" className="text-xs text-on-surface-variant cursor-pointer select-none">
                     Keep my contribution strictly confidential (do not display name in donor lists).
                   </label>
                 </div>
@@ -418,7 +444,7 @@ export default function DonateView({
                 <div className="pt-4 flex flex-col sm:flex-row items-center gap-3">
                   <button
                     type="submit"
-                    className="w-full sm:w-auto px-7 py-3 rounded-full bg-primary hover:bg-secondary text-white font-bold text-xs shadow-md transition-all cursor-pointer inline-flex items-center justify-center gap-2"
+                    className="w-full sm:w-auto px-7 py-3 rounded-full bg-primary hover:bg-primary-container text-white font-bold text-xs shadow-md transition-all cursor-pointer inline-flex items-center justify-center gap-2"
                   >
                     <span className="material-symbols-outlined text-base">check_circle</span>
                     <span>
@@ -429,7 +455,7 @@ export default function DonateView({
                   {certificateData && (
                     <button
                       type="button"
-                      onClick={() => setCertificateData({ ...certificateData })}
+                      onClick={() => setSlipOpen(true)}
                       className="w-full sm:w-auto px-5 py-3 rounded-full border border-secondary text-secondary hover:bg-surface-container font-bold text-xs transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5"
                     >
                       <span className="material-symbols-outlined text-base">print</span>
@@ -448,52 +474,69 @@ export default function DonateView({
                   <h3>Direct Wire & Fiscal Sponsor Escrow</h3>
                 </div>
                 <p className="text-xs text-on-surface-variant leading-relaxed">
-                  In compliance with humanitarian banking regulations, all major grants and wire pledges are cleared through our 501(c)(3) fiscal sponsor with OFAC licenses.
+                  In compliance with humanitarian banking regulations, wire pledges are processed through our
+                  501(c)(3) fiscal sponsor, which applies OFAC humanitarian screening.
                 </p>
 
-                <div className="space-y-2 text-xs p-4 rounded-2xl bg-surface-container border border-muted-border font-mono">
-                  <div className="flex justify-between">
-                    <span className="text-outline">Account Name:</span>
-                    <span className="font-bold text-primary">AWEHA / ANWN Escrow</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-outline">Bank:</span>
-                    <span className="font-bold text-primary">Civic Trust Global NY</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-outline">Swift / BIC:</span>
-                    <span className="font-bold text-primary">CIVCUS33XXX</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-outline">Routing:</span>
-                    <span className="font-bold text-primary">021000089</span>
-                  </div>
+                <div className="space-y-2 text-xs p-4 rounded-2xl bg-surface-container border border-muted-border">
+                  <p className="font-semibold text-primary flex items-center gap-1.5">
+                    <span aria-hidden="true" className="material-symbols-outlined text-secondary text-base">
+                      lock
+                    </span>
+                    Wire instructions are issued on request
+                  </p>
+                  <p className="text-on-surface-variant leading-relaxed">
+                    Account names, bank details, and routing numbers are never published on this website. Once
+                    a pledge is recorded, the fiscal sponsor sends a signed instruction sheet from a verified
+                    address.
+                  </p>
+                  <a
+                    href="mailto:info@anwn.af?subject=Wire%20instructions%20request"
+                    className="inline-flex min-h-[44px] items-center gap-1.5 font-bold text-primary hover:text-secondary underline underline-offset-2 cursor-pointer"
+                  >
+                    Request wire instructions
+                    <span aria-hidden="true" className="material-symbols-outlined text-sm">
+                      arrow_forward
+                    </span>
+                  </a>
                 </div>
 
-                <div className="text-[11px] text-outline flex items-center gap-1.5">
-                  <span className="material-symbols-outlined text-teal-accent text-sm">verified</span>
-                  <span>100% of wire transfers reach verified community pods.</span>
+                <div className="text-[11px] text-on-surface-variant flex items-start gap-1.5">
+                  <span aria-hidden="true" className="material-symbols-outlined text-tertiary-container text-sm mt-0.5">
+                    verified
+                  </span>
+                  <span>
+                    {directCapital.value} of capital reaches programs directly — {directCapital.sub}.
+                  </span>
                 </div>
               </div>
 
               {/* Tax Exemption Box */}
               <div className="p-5 rounded-3xl bg-secondary-fixed/20 border border-secondary-fixed/40 text-xs text-primary space-y-2">
                 <h4 className="font-bold flex items-center gap-1.5">
-                  <span className="material-symbols-outlined text-secondary text-base">receipt_long</span>
-                  <span>Tax Exemption & Formal Receipts</span>
+                  <span aria-hidden="true" className="material-symbols-outlined text-secondary text-base">
+                    receipt_long
+                  </span>
+                  <span>Tax Treatment &amp; Receipts</span>
                 </h4>
                 <p className="text-slate-text/80 leading-relaxed">
-                  Donors in the US and Europe receive official deductibility acknowledgment letters for IRS and European tax filings within 3 business days of wire confirmation.
+                  This prototype records a pledge intent only and issues no receipt. In the live service,
+                  US and EU donors receive deductibility acknowledgment letters after the fiscal sponsor
+                  confirms the transfer.
                 </p>
               </div>
             </div>
           </div>
         </section>
-      )}
 
       {/* Tab 2: Volunteer Application */}
-      {activeTab === 'volunteer' && (
-        <section className="max-w-3xl mx-auto px-4 sm:px-6 pt-10">
+      <section
+        role="tabpanel"
+        id="panel-volunteer"
+        aria-labelledby="tab-volunteer"
+        hidden={activeTab !== 'volunteer'}
+        className="max-w-3xl mx-auto px-4 sm:px-6 pt-10"
+      >
           <div className="bg-surface-crisp rounded-3xl border border-muted-border p-6 sm:p-10 shadow-sm space-y-6">
             <div className="text-center space-y-2">
               <span className="text-xs uppercase tracking-widest text-secondary font-bold">
@@ -509,14 +552,14 @@ export default function DonateView({
 
             {volSubmitted ? (
               <div className="py-8 text-center space-y-3">
-                <div className="w-12 h-12 rounded-full bg-teal-accent/20 text-teal-accent flex items-center justify-center mx-auto">
+                <div className="w-12 h-12 rounded-full bg-teal-accent/20 text-tertiary-container flex items-center justify-center mx-auto">
                   <span className="material-symbols-outlined text-3xl">verified</span>
                 </div>
                 <h3 className="font-headline-sm text-lg font-bold text-primary">
-                  Application Received with Gratitude
+                  Volunteer expression recorded (demo)
                 </h3>
-                <p className="text-xs text-outline max-w-md mx-auto">
-                  Our volunteer coordination pod will connect with you via secure email within 5 business days.
+                <p className="text-xs text-on-surface-variant max-w-md mx-auto">
+                  This prototype has no server, so nothing was sent. In the live service a coordinator would reply within five business days.
                 </p>
               </div>
             ) : (
@@ -529,9 +572,9 @@ export default function DonateView({
                 className="space-y-4"
               >
                 <div>
-                  <label className="block text-xs font-semibold text-primary mb-1">Your Full Name *</label>
+                  <label htmlFor="vol-name" className="block text-xs font-semibold text-primary mb-1">Your Full Name *</label>
                   <input
-                    type="text"
+                    id="vol-name" name="name" autoComplete="name" type="text"
                     required
                     value={volName}
                     onChange={(e) => setVolName(e.target.value)}
@@ -540,9 +583,9 @@ export default function DonateView({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-primary mb-1">Email Address *</label>
+                  <label htmlFor="vol-email" className="block text-xs font-semibold text-primary mb-1">Email Address *</label>
                   <input
-                    type="email"
+                    id="vol-email" name="email" autoComplete="email" type="email"
                     required
                     value={volEmail}
                     onChange={(e) => setVolEmail(e.target.value)}
@@ -551,9 +594,9 @@ export default function DonateView({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-primary mb-1">Core Skill Offering *</label>
+                  <label htmlFor="vol-skills" className="block text-xs font-semibold text-primary mb-1">Core Skill Offering *</label>
                   <select
-                    value={volSkills}
+                    id="vol-skills" name="skills" value={volSkills}
                     onChange={(e) => setVolSkills(e.target.value)}
                     className="w-full px-4 py-2.5 rounded-xl border border-muted-border bg-surface-container text-xs text-primary focus:outline-none focus:ring-2 focus:ring-secondary/40"
                   >
@@ -565,9 +608,9 @@ export default function DonateView({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-primary mb-1">Time Availability *</label>
+                  <label htmlFor="vol-availability" className="block text-xs font-semibold text-primary mb-1">Time Availability *</label>
                   <select
-                    value={volAvailability}
+                    id="vol-availability" name="availability" value={volAvailability}
                     onChange={(e) => setVolAvailability(e.target.value)}
                     className="w-full px-4 py-2.5 rounded-xl border border-muted-border bg-surface-container text-xs text-primary focus:outline-none focus:ring-2 focus:ring-secondary/40"
                   >
@@ -580,7 +623,7 @@ export default function DonateView({
                 <div className="pt-2 text-center">
                   <button
                     type="submit"
-                    className="px-8 py-3 rounded-full bg-primary hover:bg-secondary text-white font-bold text-xs shadow-md transition-colors cursor-pointer inline-flex items-center gap-1.5"
+                    className="px-8 py-3 rounded-full bg-primary hover:bg-primary-container text-white font-bold text-xs shadow-md transition-colors cursor-pointer inline-flex items-center gap-1.5"
                   >
                     <span className="material-symbols-outlined text-base">send</span>
                     <span>Submit Volunteer Expression of Interest</span>
@@ -590,14 +633,18 @@ export default function DonateView({
             )}
           </div>
         </section>
-      )}
 
       {/* Tab 3: Institutional Membership */}
-      {activeTab === 'membership' && (
-        <section className="max-w-3xl mx-auto px-4 sm:px-6 pt-10">
+      <section
+        role="tabpanel"
+        id="panel-membership"
+        aria-labelledby="tab-membership"
+        hidden={activeTab !== 'membership'}
+        className="max-w-3xl mx-auto px-4 sm:px-6 pt-10"
+      >
           <div className="bg-surface-crisp rounded-3xl border border-muted-border p-6 sm:p-10 shadow-sm space-y-6">
             <div className="text-center space-y-2">
-              <span className="text-xs uppercase tracking-widest text-teal-accent font-bold">
+              <span className="text-xs uppercase tracking-widest text-tertiary-container font-bold">
                 Institutional Partnership & Grants
               </span>
               <h2 className="font-headline-lg text-2xl font-bold text-primary">
@@ -610,14 +657,14 @@ export default function DonateView({
 
             {memSubmitted ? (
               <div className="py-8 text-center space-y-3">
-                <div className="w-12 h-12 rounded-full bg-teal-accent/20 text-teal-accent flex items-center justify-center mx-auto">
+                <div className="w-12 h-12 rounded-full bg-teal-accent/20 text-tertiary-container flex items-center justify-center mx-auto">
                   <span className="material-symbols-outlined text-3xl">handshake</span>
                 </div>
                 <h3 className="font-headline-sm text-lg font-bold text-primary">
-                  Partnership Dossier Initiated
+                  Alliance interest recorded (demo)
                 </h3>
-                <p className="text-xs text-outline max-w-md mx-auto">
-                  Our Executive Director and Governance Steering Council will review your proposal and schedule a secure introductory briefing.
+                <p className="text-xs text-on-surface-variant max-w-md mx-auto">
+                  This prototype has no server, so nothing was sent. In the live service the leadership team would review the proposal and schedule a briefing.
                 </p>
               </div>
             ) : (
@@ -630,9 +677,9 @@ export default function DonateView({
                 className="space-y-4"
               >
                 <div>
-                  <label className="block text-xs font-semibold text-primary mb-1">Organization / Foundation Name *</label>
+                  <label htmlFor="mem-org" className="block text-xs font-semibold text-primary mb-1">Organization / Foundation Name *</label>
                   <input
-                    type="text"
+                    id="mem-org" name="organization" autoComplete="organization" type="text"
                     required
                     value={memOrg}
                     onChange={(e) => setMemOrg(e.target.value)}
@@ -642,9 +689,9 @@ export default function DonateView({
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-semibold text-primary mb-1">Lead Contact Person *</label>
+                    <label htmlFor="mem-name" className="block text-xs font-semibold text-primary mb-1">Lead Contact Person *</label>
                     <input
-                      type="text"
+                      id="mem-name" name="name" autoComplete="name" type="text"
                       required
                       value={memName}
                       onChange={(e) => setMemName(e.target.value)}
@@ -653,9 +700,9 @@ export default function DonateView({
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-primary mb-1">Official Email *</label>
+                    <label htmlFor="mem-email" className="block text-xs font-semibold text-primary mb-1">Official Email *</label>
                     <input
-                      type="email"
+                      id="mem-email" name="email" autoComplete="email" type="email"
                       required
                       value={memEmail}
                       onChange={(e) => setMemEmail(e.target.value)}
@@ -665,9 +712,9 @@ export default function DonateView({
                   </div>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-primary mb-1">Alliance Category *</label>
+                  <label htmlFor="mem-type" className="block text-xs font-semibold text-primary mb-1">Alliance Category *</label>
                   <select
-                    value={memType}
+                    id="mem-type" name="category" value={memType}
                     onChange={(e) => setMemType(e.target.value)}
                     className="w-full px-4 py-2.5 rounded-xl border border-muted-border bg-surface-container text-xs text-primary focus:outline-none focus:ring-2 focus:ring-secondary/40"
                   >
@@ -680,7 +727,7 @@ export default function DonateView({
                 <div className="pt-2 text-center">
                   <button
                     type="submit"
-                    className="px-8 py-3 rounded-full bg-teal-accent hover:bg-mint-soft text-white font-bold text-xs shadow-md transition-colors cursor-pointer inline-flex items-center gap-1.5"
+                    className="min-h-[44px] px-8 py-3 rounded-full bg-teal-accent hover:bg-mint-soft text-tertiary font-bold text-xs shadow-md transition-colors cursor-pointer inline-flex items-center gap-1.5"
                   >
                     <span className="material-symbols-outlined text-base">send</span>
                     <span>Submit Alliance Proposal</span>
@@ -690,12 +737,11 @@ export default function DonateView({
             )}
           </div>
         </section>
-      )}
 
       {/* 501(c)(3) Printable Pledge Slip Modal */}
       <PledgeCertificateModal
-        isOpen={Boolean(certificateData)}
-        onClose={() => setCertificateData(null)}
+        isOpen={slipOpen}
+        onClose={() => setSlipOpen(false)}
         pledgeDetails={certificateData}
       />
     </div>

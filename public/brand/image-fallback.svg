@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" preserveAspectRatio="xMidYMid slice" role="img" aria-label="ANWN">
+  <defs>
+    <linearGradient id="plume" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3C157B" />
+      <stop offset="0.55" stop-color="#7B4BD2" />
+      <stop offset="1" stop-color="#8B5CF6" />
+    </linearGradient>
+    <radialGradient id="glow" cx="0.8" cy="0.15" r="0.7">
+      <stop offset="0" stop-color="#79C9C7" stop-opacity="0.45" />
+      <stop offset="1" stop-color="#79C9C7" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect width="640" height="480" fill="url(#plume)" />
+  <rect width="640" height="480" fill="url(#glow)" />
+  <g fill="none" stroke="#FDF8FF" stroke-opacity="0.16" stroke-width="2">
+    <circle cx="520" cy="90" r="150" />
+    <circle cx="520" cy="90" r="210" />
+  </g>
+  <g transform="translate(320 240)">
+    <path
+      d="M0 -104c62 26 96 78 96 126 0 44-30 74-68 82 8-40 30-74 62-100-40 18-70 52-86 96-16-44-46-78-86-96 32 26 54 60 62 100-38-8-68-38-68-82 0-48 34-100 96-126Z"
+      fill="#FDF8FF"
+      fill-opacity="0.22"
+    />
+    <path d="M0 -86v168" stroke="#79C9C7" stroke-width="4" stroke-linecap="round" />
+    <path d="M0 -40 34 -68M0 10 36 -18M0 60 32 34" stroke="#79C9C7" stroke-width="3.5" stroke-linecap="round" />
+  </g>
+</svg>

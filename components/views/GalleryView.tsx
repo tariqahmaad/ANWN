@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
 import LightboxModal, { GalleryItem } from '@/components/modals/LightboxModal';
+import BrandImage from '@/components/BrandImage';
 
 interface GalleryViewProps {
   onNavigate: (path: string) => void;
@@ -96,7 +97,7 @@ export default function GalleryView({ onNavigate }: GalleryViewProps) {
           <div className="flex items-center gap-2 font-label-sm text-label-sm text-secondary uppercase tracking-widest font-semibold">
             <button
               onClick={() => onNavigate('home')}
-              className="hover:underline text-outline cursor-pointer"
+              className="hover:underline text-on-surface-variant cursor-pointer"
               type="button"
             >
               Home
@@ -107,17 +108,18 @@ export default function GalleryView({ onNavigate }: GalleryViewProps) {
 
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
             <div>
-              <h1 className="font-headline-lg text-2xl sm:text-4xl text-primary tracking-tight font-bold">
+              <h1 className="font-headline-lg text-primary tracking-tight">
                 Field Documentation & Visual Archives
               </h1>
               <p className="font-body-lg text-sm sm:text-base text-on-surface-variant max-w-2xl mt-1">
-                Authentic photographic testimony capturing Afghan women&apos;s perseverance, underground
-                classrooms, cooperative craft guilds, and national solidarity councils.
+                Illustrative imagery — consented field photography will replace these placeholders. The
+                collection illustrates Afghan women&apos;s perseverance, underground classrooms, cooperative
+                craft guilds, and national solidarity councils.
               </p>
             </div>
             <span className="font-label-sm text-secondary font-semibold bg-surface-container px-3 py-1.5 rounded-full border border-muted-border text-xs flex items-center gap-1.5">
-              <span className="material-symbols-outlined text-teal-accent text-sm">verified_user</span>
-              <span>Verified & Anonymously Protected</span>
+              <span className="material-symbols-outlined text-tertiary-container text-sm">verified_user</span>
+              <span>Anonymized captions · no identifiable locations.</span>
             </span>
           </div>
         </div>
@@ -131,10 +133,10 @@ export default function GalleryView({ onNavigate }: GalleryViewProps) {
               key={cat}
               type="button"
               onClick={() => setSelectedCategory(cat)}
-              className={`px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+              className={`px-4 py-2.5 min-h-[44px] inline-flex items-center rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                 selectedCategory === cat
                   ? 'bg-primary text-white shadow-sm'
-                  : 'bg-surface-crisp border border-muted-border text-outline hover:text-primary'
+                  : 'bg-surface-crisp border border-muted-border text-on-surface-variant hover:text-primary'
               }`}
             >
               {cat}
@@ -145,16 +147,29 @@ export default function GalleryView({ onNavigate }: GalleryViewProps) {
 
       {/* Gallery Grid */}
       <section className="max-w-7xl mx-auto px-6 lg:px-12 py-8 w-full">
+        {filteredPhotos.length === 0 && (
+          <div role="status" className="bg-surface-crisp rounded-3xl border border-muted-border p-10 text-center space-y-3">
+            <span aria-hidden="true" className="material-symbols-outlined text-4xl text-on-surface-variant/60">
+              photo_library
+            </span>
+            <p className="font-headline-sm text-lg text-primary">No photographs in this collection yet</p>
+            <p className="font-body-sm text-xs text-on-surface-variant max-w-sm mx-auto">
+              Consented field photography replaces these placeholders at launch. Choose “All” to see the archive.
+            </p>
+          </div>
+        )}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
           {filteredPhotos.map((item) => (
-            <motion.div
+            <motion.button
+              type="button"
               whileHover={{ y: -6 }}
               key={item.id}
               onClick={() => setSelectedPhoto(item)}
-              className="group cursor-pointer bg-surface-crisp rounded-3xl overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 border border-muted-border flex flex-col justify-between"
+              aria-label={item.title}
+              className="group text-start cursor-pointer bg-surface-crisp rounded-3xl overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 border border-muted-border flex flex-col justify-between"
             >
               <div className="relative aspect-[4/3] overflow-hidden bg-surface-container">
-                <img
+                <BrandImage
                   src={item.image}
                   alt={item.title}
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
@@ -166,30 +181,30 @@ export default function GalleryView({ onNavigate }: GalleryViewProps) {
                     <span>Click for High-Res View</span>
                   </span>
                 </div>
-                <div className="absolute top-3 left-3 bg-primary-container/90 text-surface text-[11px] font-semibold px-2.5 py-1 rounded-full backdrop-blur-md text-white">
+                <div className="absolute top-3 start-3 bg-primary-container/90 text-surface text-[11px] font-semibold px-2.5 py-1 rounded-full backdrop-blur-md text-white">
                   {item.category}
                 </div>
               </div>
               <div className="p-6 flex flex-col gap-2 flex-1 justify-between">
                 <div>
-                  <h3 className="font-headline-sm text-base sm:text-lg text-primary group-hover:text-secondary transition-colors font-bold leading-snug">
+                  <h2 className="font-headline-sm text-base sm:text-lg text-primary group-hover:text-secondary transition-colors font-bold leading-snug">
                     {item.title}
-                  </h3>
+                  </h2>
                   <p className="font-body-sm text-xs text-on-surface-variant mt-1.5 line-clamp-2 leading-relaxed">
                     {item.caption}
                   </p>
                 </div>
-                <div className="pt-4 border-t border-muted-border/60 flex items-center justify-between text-outline font-label-sm text-[11px]">
+                <div className="pt-4 border-t border-muted-border/60 flex items-center justify-between text-on-surface-variant font-label-sm text-[11px]">
                   <span className="font-semibold text-primary">{item.province}</span>
                   <span>{item.date}</span>
                 </div>
               </div>
-            </motion.div>
+            </motion.button>
           ))}
         </div>
       </section>
 
-      {/* Lightbox Modal with Keyboard Navigation & EXIF Guarantee */}
+      {/* Lightbox Modal with Keyboard Navigation */}
       <LightboxModal
         item={selectedPhoto}
         items={filteredPhotos}

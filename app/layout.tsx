@@ -45,9 +45,20 @@ const materialSymbols = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "Afghanistan National Women's Network (ANWN)",
+  metadataBase: new URL('https://anwn.af'),
+  applicationName: "Afghanistan National Women's Network",
+  title: {
+    default: "Afghanistan National Women's Network (ANWN)",
+    template: "%s · ANWN",
+  },
   description:
     'Advancing civic advocacy, constitutional rights, educational access, and grassroots leadership across provincial networks. Dignified, independent, and dedicated to sovereign equity.',
+  // `app/icon.svg` is the served favicon; declaring it keeps the link stable if
+  // the file is later moved into a metadata route.
+  icons: {
+    icon: [{ url: '/icon.svg', type: 'image/svg+xml' }],
+  },
+  robots: { index: true, follow: true },
   openGraph: {
     title: "Afghanistan National Women's Network (ANWN)",
     description:

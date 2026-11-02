@@ -37,7 +37,8 @@ Bifurcated mechanism; every province served by at least one route.
 
 ### Coverage guarantee
 - **34/34 provinces.** Online hubs: Kabul, Herat, Balkh, Nangarhar + diaspora virtual rooms. Offline footprint: 362 safe learning pods & cooperative cells across 5 geographic zones.
-- **UI:** `HybridDeliverySection` (full on Home; compact on Programs). Full variant includes the routing matrix + coverage card.
+- **UI:** `HybridDeliverySection` — **full on Programs only**. Home carries no D1 section; it
+  links to Programs. Full variant includes the routing matrix + coverage card.
 
 ---
 
@@ -67,7 +68,9 @@ Technical assurances articulated:
 
 ## Directive 4 — Donor Value Alignment & Call-to-Action
 
-`DonorValueSection` rendered consistently across pages (full on Home + Donate; `tiers` on Programs/About/Partners; `compact` inside Security-adjacent flows).
+`DonorValueSection` rendered from one source: **full on Donate**; `tiers` on Programs, About and
+Partners. Home renders no D4 section (it links to Donate), so the tiers click-path is
+Programs/About/Partners → Donate.
 
 - **Impact metrics (audited, sourced):** 15,000+ reached · 4,800+ certificates (42% earning) · 890+ micro-grants ($380K+, 98% retention) · 89.2% direct capital · 14 UN-cited dossiers · 362 pods/cells.
 - **Allocation (FY 2023–24):** 42% education ($482K) · 28% cooperatives & aid ($321K) · 18% legal advocacy ($206K) · 12% wellness & ops integrity ($137K).
@@ -80,7 +83,7 @@ Technical assurances articulated:
 
 | Page | D1 Hybrid | D2 Our Goal | D3 Security | D4 Donor Value |
 |---|---|---|---|---|
-| Home | — (teaser CTA → Programs) | compact | — (hero badges) | — (CTA → Donate) |
+| Home | — (CTA → Programs) | compact | — (footer/modal disclosure only) | — (CTA → Donate) |
 | Programs | full (+ ReachExplorer, moved from Home) | — | — | tiers |
 | About | — | compact | compact | tiers |
 | Donate | — | — | full | full |

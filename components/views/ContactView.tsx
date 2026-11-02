@@ -3,10 +3,17 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
 import { useToast } from '@/components/Toast';
+import { copyText } from '@/lib/utils';
 
 interface ContactViewProps {
   onNavigate: (path: string) => void;
 }
+
+/**
+ * Documented sample number (docs/08 O2) — not a verified secure channel.
+ * docs/07 §0: no PGP key or Signal fingerprint is published in the prototype.
+ */
+const PROTOTYPE_PHONE = '+93 700 123 456';
 
 function generateDispatchCode() {
   return `DISPATCH-${Date.now().toString(36).toUpperCase()}`;
@@ -22,23 +29,23 @@ export default function ContactView({ onNavigate }: ContactViewProps) {
   const [submitted, setSubmitted] = useState(false);
   const [dispatchReceipt, setDispatchReceipt] = useState<string>('');
 
-  // Live Afghanistan Time (AFT is UTC+4:30)
+  // Live Afghanistan Time (AFT is UTC+4:30). One update per minute is enough
+  // for a clock and avoids a permanent 1s re-render of the whole page on the
+  // low-bandwidth phones this site targets.
   const [aftTime, setAftTime] = useState<string>('');
 
   useEffect(() => {
     const updateTime = () => {
-      const now = new Date();
       const options: Intl.DateTimeFormatOptions = {
         timeZone: 'Asia/Kabul',
         hour: '2-digit',
         minute: '2-digit',
-        second: '2-digit',
         hour12: true,
       };
-      setAftTime(new Intl.DateTimeFormat('en-US', options).format(now));
+      setAftTime(new Intl.DateTimeFormat('en-GB', options).format(new Date()));
     };
     updateTime();
-    const interval = setInterval(updateTime, 1000);
+    const interval = setInterval(updateTime, 60_000);
     return () => clearInterval(interval);
   }, []);
 
@@ -50,21 +57,14 @@ export default function ContactView({ onNavigate }: ContactViewProps) {
     showToast(`Secure dispatch submitted! Tracking ID: ${receiptCode}`, 'success', 'verified');
   };
 
-  const handleCopyPGP = () => {
-    const pgpKey = `-----BEGIN PGP PUBLIC KEY BLOCK-----
-Version: Keybase OpenPGP v2.1.13
-Comment: https://anwn.af/security/pgp
-
-mQGNBF+0X2wBDADANWNOFFICIAL1234567890ABCDEF...
-Fingerprint: 4E92 B71A 08C4 91D0 5F6A 32DE 8891 CA23
------END PGP PUBLIC KEY BLOCK-----`;
-    navigator.clipboard?.writeText(pgpKey);
-    showToast('ANWN PGP Public Key copied to clipboard!', 'success', 'key');
-  };
-
-  const handleCopySignal = () => {
-    navigator.clipboard?.writeText('+93 700 123 456');
-    showToast('Signal intake line number copied!', 'success', 'chat');
+  const handleCopyNumber = async () => {
+    // Prototype number only (docs/08 O2): never claim a verified secure channel.
+    const copied = await copyText(PROTOTYPE_PHONE);
+    showToast(
+      copied ? 'Prototype contact number copied — not a verified secure line.' : 'Could not copy the number.',
+      copied ? 'success' : 'warning',
+      'chat'
+    );
   };
 
   return (
@@ -75,7 +75,7 @@ Fingerprint: 4E92 B71A 08C4 91D0 5F6A 32DE 8891 CA23
           <div className="flex items-center gap-2 font-label-sm text-label-sm text-secondary uppercase tracking-widest font-semibold">
             <button
               onClick={() => onNavigate('home')}
-              className="hover:underline text-outline cursor-pointer"
+              className="hover:underline text-on-surface-variant cursor-pointer"
               type="button"
             >
               Home
@@ -86,7 +86,7 @@ Fingerprint: 4E92 B71A 08C4 91D0 5F6A 32DE 8891 CA23
 
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
             <div>
-              <h1 className="font-headline-lg text-2xl sm:text-4xl text-primary tracking-tight font-bold">
+              <h1 className="font-headline-lg text-primary tracking-tight">
                 Secure Intake Portal & Coordinates
               </h1>
               <p className="font-body-lg text-sm sm:text-base text-on-surface-variant max-w-2xl mt-1">
@@ -99,7 +99,7 @@ Fingerprint: 4E92 B71A 08C4 91D0 5F6A 32DE 8891 CA23
             <div className="flex items-center gap-3 bg-surface-container px-4 py-2 rounded-2xl border border-muted-border">
               <span className="material-symbols-outlined text-secondary text-xl">schedule</span>
               <div>
-                <span className="text-[10px] text-outline font-semibold uppercase block">
+                <span className="text-[10px] text-on-surface-variant font-semibold uppercase block">
                   Kabul HQ Time (AFT UTC+4:30)
                 </span>
                 <span className="font-mono text-sm font-bold text-primary">
@@ -120,20 +120,26 @@ Fingerprint: 4E92 B71A 08C4 91D0 5F6A 32DE 8891 CA23
               <motion.div
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
+                role="status"
+                aria-live="polite"
                 className="py-12 flex flex-col items-center text-center space-y-4"
               >
-                <div className="w-16 h-16 rounded-full bg-teal-accent/20 text-teal-accent flex items-center justify-center">
-                  <span className="material-symbols-outlined text-4xl">verified</span>
+                <div className="w-16 h-16 rounded-full bg-teal-accent/20 text-tertiary-container flex items-center justify-center">
+                  <span aria-hidden="true" className="material-symbols-outlined text-4xl">draft</span>
                 </div>
                 <h2 className="font-headline-sm text-xl sm:text-2xl text-primary font-bold">
-                  Confidential Message Transmitted
+                  Message recorded — prototype demo
                 </h2>
                 <div className="p-3 bg-surface-container rounded-xl font-mono text-xs font-bold text-secondary border border-muted-border">
-                  Tracking Code: {dispatchReceipt}
+                  Reference: {dispatchReceipt}
                 </div>
                 <p className="font-body-md text-xs sm:text-sm text-on-surface-variant max-w-md">
-                  Your communication has been encrypted and deposited in the ANWN isolated intake vault.
-                  Our authorized council coordinator will reply through isolated channels within 48 hours.
+                  This prototype has no server, so nothing was transmitted. On the live site this message
+                  would be encrypted in transit and handled by the intake team. For anything urgent, email{' '}
+                  <a href="mailto:info@anwn.af" className="font-semibold text-primary underline underline-offset-2">
+                    info@anwn.af
+                  </a>{' '}
+                  directly.
                 </p>
                 <button
                   type="button"
@@ -141,74 +147,86 @@ Fingerprint: 4E92 B71A 08C4 91D0 5F6A 32DE 8891 CA23
                     setSubmitted(false);
                     setMessage('');
                   }}
-                  className="mt-4 px-6 py-2.5 rounded-full bg-primary text-white text-xs font-bold hover:bg-secondary transition-colors cursor-pointer"
+                  className="mt-4 px-6 py-2.5 rounded-full bg-primary text-white text-xs font-bold hover:bg-primary-container transition-colors cursor-pointer min-h-[44px]"
                 >
-                  Send Another Transmission
+                  Write another message
                 </button>
               </motion.div>
             ) : (
               <form onSubmit={handleSubmit} className="space-y-6">
                 <div>
                   <h2 className="font-headline-sm text-lg sm:text-xl text-primary font-bold">
-                    Transmit an Encrypted Dispatch
+                    Send a message
                   </h2>
                   <p className="font-body-sm text-xs text-on-surface-variant mt-1">
-                    All inputs are scrubbed of IP headers and localized metadata prior to review.
+                    Prototype form: submissions stay in this browser and are not delivered. Please do not
+                    enter sensitive personal details here.
                   </p>
                 </div>
 
                 {/* Sensitive-Request Notice */}
                 <div className="p-4 rounded-2xl bg-secondary-fixed/20 border border-secondary-fixed/40 text-primary text-xs leading-relaxed flex items-start gap-3">
-                  <span className="material-symbols-outlined text-secondary text-xl shrink-0 mt-0.5">
+                  <span aria-hidden="true" className="material-symbols-outlined text-secondary text-xl shrink-0 mt-0.5">
                     security
                   </span>
                   <div>
-                    <strong className="block font-semibold mb-0.5">
-                      Notice on Urgent Protective Assistance (FR-60):
-                    </strong>
-                    This web form is intended for general institutional, academic, and media inquiries only.
-                    If you are an at-risk woman seeking urgent emergency protection or legal defense, do <strong>NOT</strong> transmit sensitive personal identity details over open web channels. Please connect directly via our verified Signal confidential line.
+                    <strong className="block font-semibold mb-0.5">Notice on urgent protective assistance:</strong>
+                    This form is intended for general institutional, academic, and media inquiries only.
+                    If you are an at-risk woman seeking urgent emergency protection or legal defense, do <strong>NOT</strong> transmit sensitive personal identity details over open web channels. Email{' '}
+                    <a href="mailto:info@anwn.af" className="font-semibold underline underline-offset-2">
+                      info@anwn.af
+                    </a>{' '}
+                    and ask the intake team for the current secure-channel instructions. No verified encrypted
+                    channel or safety number is published on this prototype.
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs text-primary mb-1 font-semibold">
+                    <label htmlFor="contact-name" className="block text-xs text-primary mb-1 font-semibold">
                       Your Name or Pseudonym *
                     </label>
                     <input
+                      id="contact-name"
+                      name="name"
+                      autoComplete="name"
                       type="text"
                       required
                       placeholder="e.g. Fatima or Institutional Delegate"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
-                      className="w-full px-4 py-2.5 rounded-xl bg-surface-container text-xs text-primary focus:outline-none focus:ring-2 focus:ring-secondary/40 border border-muted-border font-medium"
+                      className="w-full px-4 py-2.5 rounded-xl bg-surface-container text-sm text-primary focus:outline-none focus:ring-2 focus:ring-secondary/40 border border-muted-border font-medium"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs text-primary mb-1 font-semibold">
+                    <label htmlFor="contact-email" className="block text-xs text-primary mb-1 font-semibold">
                       Contact Email or Secure Channel *
                     </label>
                     <input
+                      id="contact-email"
+                      name="email"
+                      autoComplete="email"
                       type="email"
                       required
                       placeholder="contact@proton.me or org email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      className="w-full px-4 py-2.5 rounded-xl bg-surface-container text-xs text-primary focus:outline-none focus:ring-2 focus:ring-secondary/40 border border-muted-border font-medium"
+                      className="w-full px-4 py-2.5 rounded-xl bg-surface-container text-sm text-primary focus:outline-none focus:ring-2 focus:ring-secondary/40 border border-muted-border font-medium"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs text-primary mb-1 font-semibold">
+                    <label htmlFor="contact-province" className="block text-xs text-primary mb-1 font-semibold">
                       Affiliated Province / Region
                     </label>
                     <select
+                      id="contact-province"
+                      name="province"
                       value={province}
                       onChange={(e) => setProvince(e.target.value)}
-                      className="w-full px-4 py-2.5 rounded-xl bg-surface-container text-xs text-primary focus:outline-none focus:ring-2 focus:ring-secondary/40 border border-muted-border font-medium"
+                      className="w-full px-4 py-2.5 rounded-xl bg-surface-container text-sm text-primary focus:outline-none focus:ring-2 focus:ring-secondary/40 border border-muted-border font-medium"
                     >
                       <option value="Kabul">Kabul & Central Zone</option>
                       <option value="Balkh">Balkh & Northern Corridors</option>
@@ -219,13 +237,15 @@ Fingerprint: 4E92 B71A 08C4 91D0 5F6A 32DE 8891 CA23
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs text-primary mb-1 font-semibold">
+                    <label htmlFor="contact-subject" className="block text-xs text-primary mb-1 font-semibold">
                       Inquiry Nature
                     </label>
                     <select
+                      id="contact-subject"
+                      name="subject"
                       value={subject}
                       onChange={(e) => setSubject(e.target.value)}
-                      className="w-full px-4 py-2.5 rounded-xl bg-surface-container text-xs text-primary focus:outline-none focus:ring-2 focus:ring-secondary/40 border border-muted-border font-medium"
+                      className="w-full px-4 py-2.5 rounded-xl bg-surface-container text-sm text-primary focus:outline-none focus:ring-2 focus:ring-secondary/40 border border-muted-border font-medium"
                     >
                       <option value="General Institutional Inquiry">General Institutional Inquiry</option>
                       <option value="Grant & Funding Partnership">Grant & Funding Partnership</option>
@@ -237,25 +257,27 @@ Fingerprint: 4E92 B71A 08C4 91D0 5F6A 32DE 8891 CA23
                 </div>
 
                 <div>
-                  <label className="block text-xs text-primary mb-1 font-semibold">
-                    Confidential Message *
+                  <label htmlFor="contact-message" className="block text-xs text-primary mb-1 font-semibold">
+                    Message *
                   </label>
                   <textarea
+                    id="contact-message"
+                    name="message"
                     required
                     rows={5}
                     placeholder="Provide details regarding your proposal, situational briefing, or inquiry..."
                     value={message}
                     onChange={(e) => setMessage(e.target.value)}
-                    className="w-full px-4 py-3 rounded-xl bg-surface-container text-xs text-primary focus:outline-none focus:ring-2 focus:ring-secondary/40 border border-muted-border resize-none font-medium"
+                    className="w-full px-4 py-3 rounded-xl bg-surface-container text-sm text-primary focus:outline-none focus:ring-2 focus:ring-secondary/40 border border-muted-border resize-none font-medium"
                   />
                 </div>
 
                 <button
                   type="submit"
-                  className="w-full py-3.5 px-6 rounded-full bg-primary hover:bg-secondary text-white text-xs font-bold shadow-md transition-all cursor-pointer flex items-center justify-center gap-2"
+                  className="w-full py-3.5 px-6 rounded-full bg-primary hover:bg-primary-container text-white text-xs font-bold shadow-md transition-all cursor-pointer flex items-center justify-center gap-2 min-h-[44px]"
                 >
-                  <span className="material-symbols-outlined text-base">send</span>
-                  <span>Transmit Secure Dispatch</span>
+                  <span aria-hidden="true" className="material-symbols-outlined text-base">send</span>
+                  <span>Send message (demo)</span>
                 </button>
               </form>
             )}
@@ -264,37 +286,50 @@ Fingerprint: 4E92 B71A 08C4 91D0 5F6A 32DE 8891 CA23
           {/* Right Column: Contact Details & Hubs */}
           <div className="lg:col-span-5 flex flex-col gap-6">
             <div className="bg-surface-crisp rounded-3xl p-6 sm:p-7 shadow-sm border border-muted-border flex flex-col gap-4">
-              <h3 className="font-headline-sm text-base sm:text-lg text-primary font-bold">
+              <h2 className="font-headline-sm text-base sm:text-lg text-primary font-bold">
                 Direct Communication Coordinates
-              </h3>
+              </h2>
+              <p className="text-[11px] text-on-surface-variant leading-relaxed">
+                Prototype details: the final hotline, encryption keys and secure-channel safety numbers are
+                issued by the client before launch. The number below is the documented sample, not a live line.
+              </p>
 
-              <div className="space-y-4 pt-2">
+              <div className="space-y-4 pt-1">
                 <div className="flex items-start gap-3">
                   <div className="w-10 h-10 rounded-xl bg-secondary-fixed/40 text-primary flex items-center justify-center shrink-0">
-                    <span className="material-symbols-outlined text-xl text-secondary">call</span>
+                    <span aria-hidden="true" className="material-symbols-outlined text-xl text-secondary">call</span>
                   </div>
                   <div>
-                    <span className="block text-[11px] text-outline font-semibold uppercase">
+                    <span className="block text-[11px] text-on-surface-variant font-semibold uppercase">
                       Direct Voice Hotline
                     </span>
-                    <a
-                      href="tel:+93700123456"
-                      className="text-sm text-primary font-bold hover:text-secondary"
-                    >
-                      +93 700 123 456
-                    </a>
-                    <span className="block text-[11px] text-outline">
-                      Sat–Thu 08:00 – 17:00 AFT
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <a
+                        href={`tel:${PROTOTYPE_PHONE.replace(/\s/g, '')}`}
+                        className="text-sm text-primary font-bold hover:text-secondary"
+                      >
+                        {PROTOTYPE_PHONE}
+                      </a>
+                      <button
+                        type="button"
+                        onClick={handleCopyNumber}
+                        className="inline-flex min-h-[44px] items-center text-[11px] text-secondary font-bold underline underline-offset-2 hover:text-primary cursor-pointer"
+                      >
+                        Copy number
+                      </button>
+                    </div>
+                    <span className="block text-[11px] text-on-surface-variant">
+                      Sat–Thu 08:00 – 17:00 AFT · prototype placeholder (O2) — not a live line
                     </span>
                   </div>
                 </div>
 
                 <div className="flex items-start gap-3">
                   <div className="w-10 h-10 rounded-xl bg-secondary-fixed/40 text-primary flex items-center justify-center shrink-0">
-                    <span className="material-symbols-outlined text-xl text-secondary">mail</span>
+                    <span aria-hidden="true" className="material-symbols-outlined text-xl text-secondary">mail</span>
                   </div>
                   <div>
-                    <span className="block text-[11px] text-outline font-semibold uppercase">
+                    <span className="block text-[11px] text-on-surface-variant font-semibold uppercase">
                       Official Institutional Email
                     </span>
                     <a
@@ -303,58 +338,28 @@ Fingerprint: 4E92 B71A 08C4 91D0 5F6A 32DE 8891 CA23
                     >
                       info@anwn.af
                     </a>
-                    <span className="block text-[11px] text-outline">
-                      Inquiries routed to isolated delegate shura
+                    <span className="block text-[11px] text-on-surface-variant">
+                      General and institutional inquiries
                     </span>
                   </div>
                 </div>
 
                 <div className="flex items-start gap-3">
                   <div className="w-10 h-10 rounded-xl bg-secondary-fixed/40 text-primary flex items-center justify-center shrink-0">
-                    <span className="material-symbols-outlined text-xl text-secondary">chat</span>
+                    <span aria-hidden="true" className="material-symbols-outlined text-xl text-secondary">key</span>
                   </div>
                   <div className="w-full">
-                    <div className="flex items-center justify-between">
-                      <span className="block text-[11px] text-outline font-semibold uppercase">
-                        Encrypted Signal Line
-                      </span>
-                      <button
-                        type="button"
-                        onClick={handleCopySignal}
-                        className="text-[11px] text-secondary font-bold hover:underline cursor-pointer"
-                      >
-                        Copy
-                      </button>
-                    </div>
-                    <span className="text-sm text-primary font-bold block">+93 700 123 456</span>
-                    <span className="block text-[11px] text-outline">
-                      Signal fingerprint verified
+                    <span className="block text-[11px] text-on-surface-variant font-semibold uppercase">
+                      PGP Public Key
                     </span>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-secondary-fixed/40 text-primary flex items-center justify-center shrink-0">
-                    <span className="material-symbols-outlined text-xl text-secondary">key</span>
-                  </div>
-                  <div className="w-full">
-                    <div className="flex items-center justify-between">
-                      <span className="block text-[11px] text-outline font-semibold uppercase">
-                        PGP Key Fingerprint
-                      </span>
-                      <button
-                        type="button"
-                        onClick={handleCopyPGP}
-                        className="text-[11px] text-secondary font-bold hover:underline cursor-pointer"
-                      >
-                        Copy PGP
-                      </button>
-                    </div>
-                    <code className="text-[11px] text-primary font-mono block font-bold">
-                      4E92 B71A 08C4 91D0
-                    </code>
-                    <span className="block text-[11px] text-outline">
-                      RSA 4096-bit verified key
+                    <a
+                      href="mailto:info@anwn.af?subject=PGP%20public%20key%20request"
+                      className="text-sm text-primary font-bold hover:text-secondary"
+                    >
+                      Request the current key
+                    </a>
+                    <span className="block text-[11px] text-on-surface-variant">
+                      No key is published in this prototype; keys are issued on request and rotated quarterly.
                     </span>
                   </div>
                 </div>

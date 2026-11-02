@@ -2,9 +2,11 @@
 
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
-import { SUCCESS_STORIES, Story } from '@/lib/data';
+import { SUCCESS_STORIES, Story, PLACEHOLDER_IMAGE } from '@/lib/data';
 import StoryReaderModal from '@/components/modals/StoryReaderModal';
+import BrandImage from '@/components/BrandImage';
 import { useToast } from '@/components/Toast';
+import { copyText } from '@/lib/utils';
 
 interface StoriesViewProps {
   onNavigate: (path: string) => void;
@@ -18,14 +20,20 @@ export default function StoriesView({ onNavigate, onSelectProgram }: StoriesView
 
   const categories = ['all', 'Leadership & Education', 'Economic Autonomy', 'Human Rights'];
 
+  const consentedStories = SUCCESS_STORIES.filter((s) => s.consentOnFile === true);
+
   const filteredStories =
     selectedCategory === 'all'
-      ? SUCCESS_STORIES
-      : SUCCESS_STORIES.filter((s) => s.category.toLowerCase().includes(selectedCategory.toLowerCase()));
+      ? consentedStories
+      : consentedStories.filter((s) => s.category.toLowerCase().includes(selectedCategory.toLowerCase()));
 
-  const handleQuickCopyQuote = (quote: string, author: string) => {
-    navigator.clipboard?.writeText(`"${quote}" — ${author}, Afghanistan National Women's Network`);
-    showToast('Quote copied to clipboard!', 'success', 'format_quote');
+  const handleQuickCopyQuote = async (quote: string, author: string) => {
+    const copied = await copyText(`"${quote}" — ${author}, Afghanistan National Women's Network`);
+    if (copied) {
+      showToast('Quote copied to clipboard!', 'success', 'format_quote');
+    } else {
+      showToast('Copy blocked by browser — select the quote manually.', 'warning', 'info');
+    }
   };
 
   return (
@@ -55,9 +63,9 @@ export default function StoriesView({ onNavigate, onSelectProgram }: StoriesView
             <div>
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-secondary-fixed/20 border border-secondary-fixed/40 text-mint-soft text-xs font-semibold uppercase tracking-wider mb-3">
                 <span className="material-symbols-outlined text-[15px]">verified</span>
-                Verified Beneficiary Testimonies (FR-36–38)
+                Verified Beneficiary Testimonies
               </div>
-              <h1 className="font-headline-lg text-3xl md:text-5xl font-bold tracking-tight text-surface">
+              <h1 className="font-headline-lg tracking-tight text-surface">
                 Voices of Resilience & Sovereignty
               </h1>
               <p className="font-body-md text-surface-variant max-w-2xl mt-3 text-base md:text-lg leading-relaxed">
@@ -72,8 +80,7 @@ export default function StoriesView({ onNavigate, onSelectProgram }: StoriesView
                 <span className="material-symbols-outlined text-[16px]">lock</span>
                 Strict Digital Safety Policy
               </div>
-              All stories are published strictly with documented, informed consent (
-              <span className="text-surface font-mono">consentOnFile: true</span>). Names and specific street
+              All stories are published strictly with documented, informed consent. Names and specific street
               addresses are safeguarded through verified pseudonyms to protect participants from retaliation.
             </div>
           </div>
@@ -89,10 +96,10 @@ export default function StoriesView({ onNavigate, onSelectProgram }: StoriesView
                 key={cat}
                 type="button"
                 onClick={() => setSelectedCategory(cat)}
-                className={`px-4 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                className={`px-4 py-2.5 min-h-[44px] inline-flex items-center rounded-full text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
                   selectedCategory === cat
                     ? 'bg-primary text-white shadow-sm'
-                    : 'bg-surface-container text-outline hover:text-primary hover:bg-surface-container-high'
+                    : 'bg-surface-container text-on-surface-variant hover:text-primary hover:bg-surface-container-high'
                 }`}
               >
                 {cat === 'all' ? 'All Stories' : cat}
@@ -100,7 +107,7 @@ export default function StoriesView({ onNavigate, onSelectProgram }: StoriesView
             ))}
           </div>
 
-          <div className="text-xs text-outline font-medium">
+          <div className="text-xs text-on-surface-variant font-medium">
             Showing <strong>{filteredStories.length}</strong> verified accounts
           </div>
         </div>
@@ -108,6 +115,17 @@ export default function StoriesView({ onNavigate, onSelectProgram }: StoriesView
 
       {/* Story Cards Grid */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-12 pt-10">
+        {filteredStories.length === 0 && (
+          <div role="status" className="bg-surface-crisp rounded-3xl border border-muted-border p-10 text-center space-y-3">
+            <span aria-hidden="true" className="material-symbols-outlined text-4xl text-on-surface-variant/60">
+              auto_stories
+            </span>
+            <p className="font-headline-sm text-lg text-primary">No consented accounts in this category yet</p>
+            <p className="font-body-sm text-xs text-on-surface-variant max-w-sm mx-auto">
+              Stories publish only after documented informed consent. Choose “All Stories” to see the rest.
+            </p>
+          </div>
+        )}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
           {filteredStories.map((story) => (
             <motion.article
@@ -118,19 +136,32 @@ export default function StoriesView({ onNavigate, onSelectProgram }: StoriesView
               {/* Image banner */}
               <div>
                 <div className="relative h-56 bg-primary-container overflow-hidden">
-                  <img
-                    src={
-                      story.photo ||
-                      'https://lh3.googleusercontent.com/aida-public/AB6AXuDYfUjXqFjY1r0c_hF-vL6NfS0K8XzY3e0Z4P9W-bU1L2O4M6P7T8Q2R1S0V-a3b4c5d6e7f8g9h0i1j2k3l4m5n6o7p8q9r0s1t2u3v4w5x6y7z8A1B2C3D4E5F6G7H8I9J0K1L2M3N4O5P6Q7R8S9T0'
-                    }
-                    alt={story.title}
-                    className="w-full h-full object-cover object-top hover:scale-105 transition-transform duration-500"
-                    referrerPolicy="no-referrer"
-                  />
-                  <div className="absolute top-3 left-3 flex flex-wrap gap-2">
-                    <span className="px-2.5 py-1 rounded-full bg-primary/90 backdrop-blur-md text-white font-label-sm text-[11px] font-semibold">
-                      {story.province}
-                    </span>
+                  {story.isAnonymized ? (
+                    /* A face photo would contradict the pseudonym (AGENTS §5 / §6.2). */
+                    <div className="w-full h-full flex flex-col items-center justify-center gap-3 bg-primary-container">
+                      <div className="w-14 h-14 rounded-full bg-secondary/30 flex items-center justify-center text-mint-soft">
+                        <span className="material-symbols-outlined text-2xl" aria-hidden="true">
+                          visibility_off
+                        </span>
+                      </div>
+                      <span className="font-label-sm text-label-sm uppercase tracking-wider text-mint-soft text-center px-6">
+                        {story.province}
+                      </span>
+                    </div>
+                  ) : (
+                    <BrandImage
+                      src={story.photo || PLACEHOLDER_IMAGE}
+                      alt={story.title}
+                      className="w-full h-full object-cover object-top hover:scale-105 transition-transform duration-500"
+                      referrerPolicy="no-referrer"
+                    />
+                  )}
+                  <div className="absolute top-3 start-3 flex flex-wrap gap-2">
+                    {!story.isAnonymized && (
+                      <span className="px-2.5 py-1 rounded-full bg-primary/90 backdrop-blur-md text-white font-label-sm text-[11px] font-semibold">
+                        {story.province}
+                      </span>
+                    )}
                     {story.isAnonymized && (
                       <span className="px-2 py-0.5 rounded-full bg-black/70 backdrop-blur-md text-mint-soft font-label-sm text-[10px] flex items-center gap-1">
                         <span className="material-symbols-outlined text-[12px]">security</span>
@@ -138,7 +169,7 @@ export default function StoriesView({ onNavigate, onSelectProgram }: StoriesView
                       </span>
                     )}
                   </div>
-                  <div className="absolute bottom-3 right-3">
+                  <div className="absolute bottom-3 end-3">
                     <span className="px-2 py-0.5 rounded-md bg-surface-crisp/90 text-primary font-mono text-[10px] font-bold">
                       {story.date}
                     </span>
@@ -148,18 +179,18 @@ export default function StoriesView({ onNavigate, onSelectProgram }: StoriesView
                 {/* Card Body */}
                 <div className="p-6 space-y-3">
                   <div className="flex items-center gap-2 mb-1">
-                    <span className="text-xs font-semibold text-teal-accent uppercase tracking-wider">
+                    <span className="text-xs font-semibold text-tertiary-container uppercase tracking-wider">
                       {story.category}
                     </span>
-                    <span className="text-outline">•</span>
+                    <span className="text-on-surface-variant">•</span>
                     <span className="text-xs font-bold text-primary">{story.personName}</span>
                   </div>
 
-                  <h3 className="font-headline-sm text-lg font-bold text-primary leading-snug hover:text-secondary transition-colors">
+                  <h2 className="font-headline-sm text-lg font-bold text-primary leading-snug hover:text-secondary transition-colors">
                     {story.title}
-                  </h3>
+                  </h2>
 
-                  <blockquote className="font-serif italic text-xs text-on-surface-variant border-l-2 border-secondary pl-3 py-1 my-3 bg-surface-container rounded-r">
+                  <blockquote className="font-serif italic text-xs text-on-surface-variant border-s-2 border-secondary ps-3 py-1 my-3 bg-surface-container rounded-e">
                     &ldquo;{story.pullQuote}&rdquo;
                   </blockquote>
 
@@ -173,10 +204,10 @@ export default function StoriesView({ onNavigate, onSelectProgram }: StoriesView
                 <button
                   type="button"
                   onClick={() => handleQuickCopyQuote(story.pullQuote, story.personName)}
-                  className="text-xs text-outline hover:text-primary font-semibold flex items-center gap-1 cursor-pointer"
+                  className="inline-flex min-h-[44px] items-center gap-1 text-xs text-on-surface-variant hover:text-primary font-semibold cursor-pointer"
                   title="Copy Quote"
                 >
-                  <span className="material-symbols-outlined text-sm">content_copy</span>
+                  <span aria-hidden="true" className="material-symbols-outlined text-sm">content_copy</span>
                   <span>Quote</span>
                 </button>
 
