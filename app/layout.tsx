@@ -1,34 +1,13 @@
 import type {Metadata} from 'next';
-import { Montserrat, Playfair_Display, Noto_Sans_Arabic } from 'next/font/google';
 import localFont from 'next/font/local';
 import './globals.css';
 
-// Self-hosted text faces (ADR-006 / docs/05 §2). next/font downloads these at
-// build time and serves them from `/_next/static` — no runtime request to
-// Google Fonts, no DNS/TLS round-trips on 2G, no third-party cookie surface.
-// Weights/styles mirror exactly what the tree uses (400–700 + italics).
-const montserrat = Montserrat({
-  weight: ['400', '500', '600', '700'],
-  style: ['normal', 'italic'],
-  subsets: ['latin'],
-  display: 'swap',
-  variable: '--font-montserrat',
-});
-
-const playfair = Playfair_Display({
-  weight: ['500', '600', '700'],
-  style: ['normal', 'italic'],
-  subsets: ['latin'],
-  display: 'swap',
-  variable: '--font-playfair',
-});
-
-const notoArabic = Noto_Sans_Arabic({
-  weight: ['400', '600', '700'],
-  subsets: ['arabic', 'latin'],
-  display: 'swap',
-  variable: '--font-arabic',
-});
+// Text faces are self-hosted (ADR-006 / docs/05 §2, NFR-3/NFR-6): the woff2
+// files live in `public/fonts` and the @font-face rules in globals.css. They
+// used to come from `next/font/google`, which fetches Google's CSS during the
+// build — that made production builds depend on a third party and failed on
+// Vercel when Google's response could not be parsed. Same files, same metrics,
+// zero build-time network.
 
 // Self-hosted icon face. Same variable file Google serves today (opsz/wght/
 // FILL/GRAD), vendored into `public/fonts` so it loads same-origin and is
@@ -77,7 +56,7 @@ export default function RootLayout({children}: {children: React.ReactNode}) {
   return (
     <html
       lang="en"
-      className={`${montserrat.variable} ${playfair.variable} ${notoArabic.variable} ${materialSymbols.variable}`}
+      className={materialSymbols.variable}
     >
       <body suppressHydrationWarning className="bg-background font-body-md text-on-surface antialiased">
         {children}

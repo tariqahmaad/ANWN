@@ -65,8 +65,11 @@ Key as-built facts (verified against code — see coverage in [02 §15](02-requi
   `document.documentElement.lang`/`dir`; Arabic-script typography swaps in `globals.css`.
   Long-form body copy is still English: a dismissible `TranslationNotice` explains the fallback
   on every page (docs/04 §2 policy). `OUR_GOAL_COPY` is fully trilingual.
-- **Fonts:** self-hosted via `next/font` (Montserrat, Playfair Display, Noto Sans Arabic) plus a
-  vendored Material Symbols woff2 — no runtime Google-Fonts request (ADR-006 / NFR-6 ✅).
+- **Fonts:** self-hosted as vendored woff2 in `public/fonts` with the `@font-face` rules in
+  `globals.css` (Montserrat, Playfair Display, Noto Sans Arabic, plus metric-compatible fallback
+  faces), and the Material Symbols icon face via `next/font/local`. No build-time and no runtime
+  Google request (ADR-006 / NFR-3 / NFR-6 ✅) — the earlier `next/font/google` setup fetched
+  Google CSS during the build, which made production builds depend on a third party.
 - **Donations:** compliant with ADR-008 — informational amounts + pledge simulation, no
   frequency toggle, no payments, no card data (FR-49/50/54 ✅). Bank/routing details are never
   published; wire instructions are issued by the fiscal sponsor on request.

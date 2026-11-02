@@ -34,7 +34,7 @@ The repo holds a **working prototype**: Next.js 15.5 (App Router shell) + React 
 
 ```
 app/
-├── layout.tsx        # <html lang="en">, Google-Fonts <link>s, global metadata
+├── layout.tsx        # <html lang="en">, icon font via next/font/local, global metadata
 ├── page.tsx          # 'use client' state router (currentPath) + AnimatePresence transitions
 └── globals.css       # Tailwind v4 @theme tokens + typography utilities  ← THEME LAW (§3)
 components/
@@ -61,7 +61,7 @@ Facts that constrain you:
 
 - **Routing** is `currentPath` React state in `app/page.tsx` (`home | about-us | programs | donate | stories | partners | news-events | resources | gallery | contact`). No URLs per view, nothing deep-linkable. A nav target may carry `#section` (scroll) or `?key=value` (view intent: `news-events?cat=…`, `programs?tab=…`, `programs?program=…`), resolved by the same router. Do not add a router; the v1 migration (`app/[locale]/*` routes) is a roadmap item, not your task unless explicitly asked.
 - **i18n** is the client-side `TRANSLATIONS` dictionary with locales **`en | fa | ps`** (note: `fa`, not the spec's `fa-AF` — rename only at migration). RTL is toggled via `dir="rtl"` on the root div.
-- **Fonts** load via Google-Fonts `<link>` (Montserrat, Playfair Display, Noto Sans Arabic) — not self-hosted, no Nastaliq yet. Do not change the font pipeline casually (NFR-3/NFR-6 implications).
+- **Fonts** are self-hosted: vendored woff2 in `public/fonts` with `@font-face` rules in `globals.css` (Montserrat, Playfair Display, Noto Sans Arabic) and the icon face via `next/font/local` — no Google request at build or runtime, no Nastaliq yet. Do not add `next/font/google` back (it makes production builds depend on a third party); change the pipeline only deliberately (NFR-3/NFR-6).
 - **Forms** (contact / volunteer / pledge) are **client-side simulations** (toast + receipt code, `mailto:` fallback). No delivery exists. Keep them simulations.
 - **The mock AdminView CMS was removed.** Admin v1 = Payload per `docs/11-admin-backend.md`, not started. Do not build a new admin.
 - **Media** are placeholders (`picsum.photos`, `lh3`). Real consented photography is an open client item (O5).

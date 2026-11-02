@@ -250,7 +250,7 @@ Full analysis, roles, and workflow in [11-admin-backend.md](11-admin-backend.md)
 |----|--------|------|
 | NFR-1 | ❌ | No budgets measured; remote placeholder images; `next/image` pipeline is v1 work |
 | NFR-2 | ❌ | No axe/keyboard/contrast audit run |
-| NFR-3 | 🟡 | 3 locales + RTL ✅; `document.documentElement.lang`/`dir` synced on switch ✅; fonts self-hosted via `next/font` + vendored icon woff2 ✅; **gaps:** codes are `en/fa/ps` (spec: `fa-AF`), no Nastaliq, bidi isolation unverified |
+| NFR-3 | 🟡 | 3 locales + RTL ✅; `document.documentElement.lang`/`dir` synced on switch ✅; fonts self-hosted from `public/fonts` via `@font-face` + `next/font/local` for the icon face — no Google request at build or runtime ✅; **gaps:** codes are `en/fa/ps` (spec: `fa-AF`), no Nastaliq, bidi isolation unverified |
 | NFR-4 | ❌ | Single title/meta for the whole app; a `robots` meta + favicon/metadataBase exist, but no hreflang, `robots.txt`, sitemap or JSON-LD |
 | NFR-5 | 🟡 | Baseline security headers now emitted by `next.config.ts` (`nosniff`, referrer policy, permissions policy; production-only `X-Frame-Options`, COOP and HSTS) ✅; **gaps:** no CSP yet, no audit in CI |
 | NFR-6 | 🟡 | No cookies/tracking ✅; fonts self-hosted (no Google-Fonts round-trip) ✅; **watch:** `picsum`/`lh3` placeholder imagery is still a third-party request — self-host media at migration (O5) |
